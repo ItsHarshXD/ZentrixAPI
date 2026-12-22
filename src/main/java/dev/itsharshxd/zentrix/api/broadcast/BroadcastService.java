@@ -212,6 +212,20 @@ public interface BroadcastService {
         return OptionalLong.of(last.getAsLong() + broadcast.get().getInterval() * 1000L);
     }
 
+    /**
+     * Keeps Zentrix's recurring action-bar lines - the challenges a player tracks and the compass
+     * tracker - off a player's action bar for a while, so a line your plugin sends there is not
+     * written over. Zentrix's own warnings and broadcasts still show. Call it as you send the line,
+     * on the main thread; calls elsewhere are ignored.
+     *
+     * @param player The player
+     * @param ticks  How long to keep the bar, in ticks; about 40 covers one line before the client
+     *               fades it
+     * @since 1.17.0
+     */
+    default void reserveActionBar(@NotNull org.bukkit.entity.Player player, int ticks) {
+    }
+
     // ==========================================
     // Convenience methods
     // ==========================================

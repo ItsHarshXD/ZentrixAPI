@@ -45,5 +45,27 @@ public enum ScenarioSettingType {
      *
      * @since 1.6.0
      */
-    STRUCTURED_LIST
+    STRUCTURED_LIST,
+
+    /**
+     * A sound, stored as its key: a registry key such as {@code entity.player.levelup}, or a
+     * resource-pack sound. An empty value means silence.
+     *
+     * <p>The management GUI chooses it from the server's sounds, with silence and manual entry for
+     * resource-pack sounds; a legacy Bukkit constant such as {@code ENTITY_PLAYER_LEVELUP} is read
+     * as the key it names.
+     *
+     * @since 1.17.0
+     */
+    SOUND,
+
+    /**
+     * The ID of a phase from {@code gameplay/phases.yml}. An empty value means no phase.
+     *
+     * <p>The management GUI steps through the server's phases in order, with typing as the fallback
+     * for a phase that does not exist yet.
+     *
+     * @since 1.17.0
+     */
+    PHASE
 }

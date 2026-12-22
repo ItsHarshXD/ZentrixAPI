@@ -16,6 +16,13 @@ import org.jetbrains.annotations.Nullable;
  * <p>Every method is called on the main thread. One that throws is logged and skipped, so a
  * failing handler cannot break a match or a menu.
  *
+ * <p>Players choose in {@code /cosmetics} what they see of cosmetics: other players' hidden, and
+ * effects reduced. Since 1.17.0, show what a handler draws to each viewer as
+ * {@link CosmeticsService#getView(Player, java.util.UUID)} says, apply a change through
+ * {@link dev.itsharshxd.zentrix.api.events.cosmetics.CosmeticDisplayChangeEvent}, and tone a
+ * preview down when {@link CosmeticPreview#reducedEffects()}. A player who chose Random is
+ * triggered with that match's pick.
+ *
  * <pre>{@code
  * public final class HatHandler implements CosmeticHandler {
  *     public List<CosmeticDefinition> getCosmetics() {

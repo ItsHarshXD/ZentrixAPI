@@ -99,11 +99,12 @@ import org.jetbrains.annotations.NotNull;
  *   <li>{@link dev.itsharshxd.zentrix.api.cosmetics.CosmeticsService} - Cosmetic ownership and choices (since 1.8.0); every type, player actions and custom types (since 1.11.0)</li>
  *   <li>{@link dev.itsharshxd.zentrix.api.glider.GliderService} - Glider catalog, glides and previews (since 1.8.0)</li>
  *   <li>{@link dev.itsharshxd.zentrix.api.scenario.hook.GameplayHookService} - Gameplay hooks without a scenario (since 1.8.0)</li>
- *   <li>{@link dev.itsharshxd.zentrix.api.celebration.CelebrationService} - Victory celebration catalog and previews (since 1.8.0)</li>
+ *   <li>{@link dev.itsharshxd.zentrix.api.victory.VictoryEffectService} - Victory effect catalog and previews (since 1.17.0; {@code CelebrationService} before, since 1.8.0)</li>
  *   <li>{@link dev.itsharshxd.zentrix.api.customgame.CustomGameService} - Player-hosted custom games (since 1.8.0)</li>
  *   <li>{@link dev.itsharshxd.zentrix.api.scoreboard.ScoreboardService} - Sidebar contributions (since 1.8.0)</li>
  *   <li>{@link dev.itsharshxd.zentrix.api.settings.SettingsService} - Editable settings, validated and applied (since 1.8.0)</li>
  *   <li>{@link dev.itsharshxd.zentrix.api.perk.PerkService} - Perk tiers and temporary boosts from perks.yml (since 1.9.0)</li>
+ *   <li>{@link dev.itsharshxd.zentrix.api.challenge.ChallengeService} - Challenges, progress, rotations and custom objective, condition and reward types (since 1.17.0)</li>
  * </ul>
  *
  * @author ItsHarshXD
@@ -620,10 +621,22 @@ public interface ZentrixAPI {
     }
 
     /**
-     * The victory celebration catalog and previews.
+     * The victory effect catalog and previews.
+     *
+     * @since 1.17.0
+     */
+    @NotNull
+    default dev.itsharshxd.zentrix.api.victory.VictoryEffectService getVictoryEffectService() {
+        throw new UnsupportedOperationException("VictoryEffectService requires Zentrix API 1.17.0");
+    }
+
+    /**
+     * The victory effect catalog and previews, under their former name.
      *
      * @since 1.8.0
+     * @deprecated since 1.17.0, use {@link #getVictoryEffectService()}
      */
+    @Deprecated(since = "1.17.0")
     @NotNull
     default dev.itsharshxd.zentrix.api.celebration.CelebrationService getCelebrationService() {
         throw new UnsupportedOperationException("CelebrationService requires Zentrix API 1.8.0");
@@ -667,5 +680,16 @@ public interface ZentrixAPI {
     @NotNull
     default dev.itsharshxd.zentrix.api.perk.PerkService getPerkService() {
         throw new UnsupportedOperationException("PerkService requires Zentrix API 1.9.0");
+    }
+
+    /**
+     * Challenges: the catalog, players' progress, rotations, and the objective, condition and
+     * reward types challenges are built from.
+     *
+     * @since 1.17.0
+     */
+    @NotNull
+    default dev.itsharshxd.zentrix.api.challenge.ChallengeService getChallengeService() {
+        throw new UnsupportedOperationException("ChallengeService requires Zentrix API 1.17.0");
     }
 }

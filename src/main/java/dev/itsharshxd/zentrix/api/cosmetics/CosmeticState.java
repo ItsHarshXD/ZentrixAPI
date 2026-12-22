@@ -11,7 +11,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p><b>Selected</b> is the player's stored choice; <b>equipped</b> is what is in effect: the
  * choice while the player can still use it, otherwise the type's default. A player who chose
- * nothing has the default equipped without having selected it.
+ * nothing has the default equipped without having selected it. A player who chose Random (since
+ * 1.17.0) has no cosmetic selected, and the current match's pick equipped once it is made.
  *
  * @param cosmetic    the cosmetic
  * @param owned       whether the player owns it, permanently or for a limited time

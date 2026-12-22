@@ -13,6 +13,7 @@ Developer API for creating Zentrix Battle Royale addons.
 - [Extending Zentrix](docs/EXTENDING.md) - Ownership, ordering and coexistence of addon contributions
 - [Threads, results and safety](docs/THREADING.md) - Legal calls, result meanings and data lifetime
 - [Configuration, persistence and frozen state](docs/CONFIGURATION.md) - What is saved, and what a match keeps
+- [Challenges](docs/CHALLENGES.md) - Custom objectives, conditions and rewards, runtime challenges, progress and lifecycle events
 
 ## Installation
 
@@ -24,7 +25,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("com.github.ItsHarshXD:ZentrixAPI:1.16.0")
+    compileOnly("com.github.ItsHarshXD:ZentrixAPI:1.17.0")
 }
 ```
 
@@ -36,7 +37,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'com.github.ItsHarshXD:ZentrixAPI:1.16.0'
+    compileOnly 'com.github.ItsHarshXD:ZentrixAPI:1.17.0'
 }
 ```
 
@@ -53,7 +54,7 @@ dependencies {
 <dependency>
     <groupId>com.github.ItsHarshXD</groupId>
     <artifactId>ZentrixAPI</artifactId>
-    <version>1.16.0</version>
+    <version>1.17.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -101,7 +102,7 @@ api.getCurrencyService().getBalance(player);
 
 | | Supported |
 |---|---|
-| API contract | 1.16.0, reported at runtime by `ZentrixAPI.get().getAPIVersion()` and `ApiVersion.CURRENT` |
+| API contract | 1.17.0, reported at runtime by `ZentrixAPI.get().getAPIVersion()` and `ApiVersion.CURRENT` |
 | Server software | Paper or Purpur |
 | Minecraft | 1.21.9 – 26.3; 26.3 support is in beta and flagged by the startup report and `ServerPlatform#beta()` |
 | Java | 21 for 1.21.x servers; 26.x servers need Java 25. The API itself is compiled for Java 21 |
@@ -119,6 +120,42 @@ platform.getServer();                        // Minecraft version, software, Jav
 platform.getIntegration("WorldGuard");       // installed, version, hooked or why not
 platform.getCapability(ZentrixCapabilities.CORNUCOPIA); // AVAILABLE, RESTRICTED, DEPENDENCY_MISSING, ...
 ```
+
+### Behaviour changes in 1.17.0
+
+- **Random cosmetic choices.** A player may choose Random in any cosmetic type. Their
+  `CosmeticOwnership#selected()` is then `null`, as for the server's default; check
+  `CosmeticOwnership#random()` or `CosmeticsService#isRandom` to tell the two apart.
+  `CosmeticSelectEvent` and `CosmeticEquipEvent` report it through `isRandom()`, with an empty
+  cosmetic ID, so a listener that reads an empty ID as "back to the default" should check
+  `isRandom()` first.
+- **Built-in cosmetics can carry a rarity.** `Cosmetic#rarity()` is no longer always `null` for
+  Zentrix's own cosmetics; `Cosmetic#rarityId()` names the server's `CosmeticRarity`.
+- **Challenges.** `ZentrixAPI#getChallengeService()` and the `events.challenge` package are new;
+  see [Challenges](docs/CHALLENGES.md). Nothing existing changes.
+- **More loot item origins.** `LootItemSourceType` gains `CRAFTENGINE` and `MMOITEMS`, which were
+  reported as `COPIED` before, and `LINKED` for an item chosen from the list or typed, which follows
+  later changes to its definition (its source ID is the full identifier, such as `custom:key`). A `switch` over it needs a default branch. Item identifiers also
+  accept `mmoitems:TYPE:ID`, and `mmoitems` joins the reserved item provider namespaces.
+- **Sound and phase scenario settings.** `ScenarioSettingType` gains `SOUND` (a sound key, empty
+  for silence, chosen from the server's sounds) and `PHASE` (a `gameplay/phases.yml` phase ID, empty
+  for none, stepped through in phase order), with `ScenarioSetting.sound(...)` and
+  `ScenarioSetting.phase(...)`. Read either with `ScenarioSettings#getString`. A `switch` over
+  `ScenarioSettingType` needs a default branch.
+
+### Behaviour changes in 1.16.0
+
+- **Endless phases report `-1`.** A phase that runs until the match ends now returns `-1` from
+  `GamePhase#getDuration()`, `ZentrixGame#getPhaseTimeRemaining()` and
+  `PhaseRuntimeState#durationSeconds()`/`remainingSeconds()`; `PhaseService#getTotalPhaseDuration()`
+  returns `-1` when any phase is endless. An addon that reads `remaining <= 0` as "the phase is
+  ending" must check for `-1` first:
+
+  ```java
+  int remaining = game.getPhaseTimeRemaining();
+  boolean endless = remaining == -1;
+  boolean ending = !endless && remaining <= 10;
+  ```
 
 ### Dependency and load order
 

@@ -33,17 +33,34 @@ public final class CosmeticEquipEvent extends ZentrixEvent implements Cancellabl
     private final String cosmeticId;
     private final String previousId;
     private final CosmeticActionOrigin origin;
+    private final boolean random;
+    private final boolean previousRandom;
     private boolean cancelled;
 
     public CosmeticEquipEvent(@NotNull Player player, @NotNull CosmeticTypeKey type,
                               @Nullable String cosmeticId, @Nullable String previousId,
                               @NotNull CosmeticActionOrigin origin) {
+        this(player, type, cosmeticId, previousId, origin, false, false);
+    }
+
+    /**
+     * @param random         whether the player chooses Random, in which case {@code cosmeticId}
+     *                       is ignored
+     * @param previousRandom whether Random was their choice until now, in which case
+     *                       {@code previousId} is ignored
+     * @since 1.17.0
+     */
+    public CosmeticEquipEvent(@NotNull Player player, @NotNull CosmeticTypeKey type,
+                              @Nullable String cosmeticId, @Nullable String previousId,
+                              @NotNull CosmeticActionOrigin origin, boolean random, boolean previousRandom) {
         super(false);
         this.player = Objects.requireNonNull(player, "player");
         this.type = Objects.requireNonNull(type, "type");
-        this.cosmeticId = cosmeticId;
-        this.previousId = previousId;
+        this.cosmeticId = random ? null : cosmeticId;
+        this.previousId = previousRandom ? null : previousId;
         this.origin = Objects.requireNonNull(origin, "origin");
+        this.random = random;
+        this.previousRandom = previousRandom;
     }
 
     /** The player choosing. */
@@ -58,7 +75,7 @@ public final class CosmeticEquipEvent extends ZentrixEvent implements Cancellabl
         return type;
     }
 
-    /** The cosmetic equipped; empty when they unequip, going back to the type's default. */
+    /** The cosmetic equipped; empty when they unequip, going back to the type's default, or choose Random. */
     @NotNull
     public Optional<String> getCosmeticId() {
         return Optional.ofNullable(cosmeticId);
@@ -66,13 +83,31 @@ public final class CosmeticEquipEvent extends ZentrixEvent implements Cancellabl
 
     /** Whether the player unequips, going back to the type's default. */
     public boolean isUnequip() {
-        return cosmeticId == null;
+        return cosmeticId == null && !random;
     }
 
-    /** Their stored choice until now; empty when they had none. */
+    /**
+     * Whether the player chooses Random: every match then picks one of the cosmetics they can use.
+     *
+     * @since 1.17.0
+     */
+    public boolean isRandom() {
+        return random;
+    }
+
+    /** Their stored choice until now; empty when they had none, or had Random. */
     @NotNull
     public Optional<String> getPreviousId() {
         return Optional.ofNullable(previousId);
+    }
+
+    /**
+     * Whether Random was their choice until now.
+     *
+     * @since 1.17.0
+     */
+    public boolean isPreviousRandom() {
+        return previousRandom;
     }
 
     /** Where the choice was made. */

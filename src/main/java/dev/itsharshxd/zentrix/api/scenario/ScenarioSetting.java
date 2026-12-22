@@ -140,6 +140,26 @@ public record ScenarioSetting(
     }
 
     /**
+     * A sound key, such as {@code entity.player.levelup}; an empty default is silence.
+     *
+     * @since 1.17.0
+     */
+    @NotNull
+    public static ScenarioSetting sound(@NotNull String key, @NotNull String defaultValue) {
+        return builder(key, ScenarioSettingType.SOUND, defaultValue).build();
+    }
+
+    /**
+     * A phase ID from {@code gameplay/phases.yml}; an empty default is no phase.
+     *
+     * @since 1.17.0
+     */
+    @NotNull
+    public static ScenarioSetting phase(@NotNull String key, @NotNull String defaultValue) {
+        return builder(key, ScenarioSettingType.PHASE, defaultValue).build();
+    }
+
+    /**
      * A list of entries shaped by {@code schema}.
      *
      * <p>The schema decides what one entry holds: a single field for a plain list, two for a list of

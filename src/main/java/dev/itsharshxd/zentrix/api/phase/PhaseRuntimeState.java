@@ -18,9 +18,13 @@ import org.jetbrains.annotations.NotNull;
  *                         captured none yet
  * @param currentIndex     the index of the running phase in {@code phaseNames}; -1 unless
  *                         {@link Status#RUNNING} or {@link Status#PAUSED}
- * @param durationSeconds  the running phase's configured length; 0 without one
+ * <p><b>Since 1.16.0</b>, an endless phase - one that runs until the match ends - reports
+ * {@code -1} as both its {@code durationSeconds} and its {@code remainingSeconds} (unless paused).
+ * Check for {@code -1} before treating {@code remainingSeconds <= 0} as the phase ending.
+ *
+ * @param durationSeconds  the running phase's configured length; 0 without one, -1 when endless
  * @param elapsedSeconds   how long the running phase has been running; 0 without one
- * @param remainingSeconds how long until it ends; 0 without one or while paused
+ * @param remainingSeconds how long until it ends; 0 without one or while paused, -1 when endless
  * @since 1.8.0
  */
 public record PhaseRuntimeState(

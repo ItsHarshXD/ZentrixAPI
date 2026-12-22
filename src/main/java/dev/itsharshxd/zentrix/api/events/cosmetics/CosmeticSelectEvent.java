@@ -30,14 +30,25 @@ public final class CosmeticSelectEvent extends ZentrixEvent implements Cancellab
     private final Player player;
     private final CosmeticCategory category;
     private final String cosmeticId;
+    private final boolean random;
     private boolean cancelled;
 
     public CosmeticSelectEvent(@NotNull Player player, @NotNull CosmeticCategory category,
                                @Nullable String cosmeticId) {
+        this(player, category, cosmeticId, false);
+    }
+
+    /**
+     * @param random whether the player chooses Random, in which case {@code cosmeticId} is ignored
+     * @since 1.17.0
+     */
+    public CosmeticSelectEvent(@NotNull Player player, @NotNull CosmeticCategory category,
+                               @Nullable String cosmeticId, boolean random) {
         super(false);
         this.player = Objects.requireNonNull(player, "player");
         this.category = Objects.requireNonNull(category, "category");
-        this.cosmeticId = cosmeticId;
+        this.cosmeticId = random ? null : cosmeticId;
+        this.random = random;
     }
 
     /** The player choosing. */
@@ -52,10 +63,19 @@ public final class CosmeticSelectEvent extends ZentrixEvent implements Cancellab
         return category;
     }
 
-    /** The cosmetic chosen; empty when they chose the server's default. */
+    /** The cosmetic chosen; empty when they chose the server's default, or Random. */
     @NotNull
     public Optional<String> getCosmeticId() {
         return Optional.ofNullable(cosmeticId);
+    }
+
+    /**
+     * Whether they chose Random: every match then picks one of the cosmetics they can use.
+     *
+     * @since 1.17.0
+     */
+    public boolean isRandom() {
+        return random;
     }
 
     @Override

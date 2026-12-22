@@ -34,7 +34,7 @@ Main-thread-only operations added in 1.8.0, for reference:
 |---|---|
 | `CustomGameService` | all |
 | `GliderService` | `deploy`, `stop`, `preview`, `stopPreview` |
-| `CelebrationService` | `preview`, `stopPreview` |
+| `VictoryEffectService` (`CelebrationService` before 1.17.0) | `preview`, `stopPreview` |
 | `PhaseService` | `advancePhase` |
 | `PlayerService` | `setSpectatorCameraTarget`, `clearSpectatorCameraTarget` |
 | `RevivalService` | `checkRevival` (and `revive`, as before) |
@@ -57,7 +57,7 @@ Operations report what actually happened rather than what was requested.
   `ChatChannelService#switchChannel` instead of `setChannel`, or `RevivalService#checkRevival`
   before `revive`.
 - **Unavailable features** are reported, not faked: a Free-edition service answers `false` or empty
-  (`GliderService#isCatalogAvailable`, `CelebrationService#isAvailable`); check
+  (`GliderService#isCatalogAvailable`, `VictoryEffectService#isAvailable`); check
   `PlatformService#getCapability` to tell restriction from failure. A method a running Zentrix is
   too old to implement throws `UnsupportedOperationException` naming the API version it needs.
 
@@ -65,7 +65,7 @@ Operations report what actually happened rather than what was requested.
 
 | Kind | Examples | Valid for |
 |---|---|---|
-| **Snapshot** - immutable copy of one moment | records: `CustomGameInfo`, `PhaseRuntimeState`, `GliderDefinition`, `CelebrationDefinition`, `DeathmatchSettingsSnapshot`, `CosmeticOwnership`, `LootPlacement` | forever; it never changes. Items and locations inside are copies. |
+| **Snapshot** - immutable copy of one moment | records: `CustomGameInfo`, `PhaseRuntimeState`, `GliderDefinition`, `VictoryEffectDefinition`, `DeathmatchSettingsSnapshot`, `CosmeticOwnership`, `LootPlacement` | forever; it never changes. Items and locations inside are copies. |
 | **Live view** - reads current state on each call | `ZentrixGame`, `ZentrixPlayer`, `ZentrixTeam` | while the match exists. After it ends, queries return its final or empty state; do not keep them across matches. |
 | **Mutable event payload** | `ChatMessageEvent#getRecipients`, `LootContainerFilledEvent#getDrops`, `ClassKitGrantEvent#getItems`, `SidebarRender#getLines` | only while the event or contribution is being handled. Zentrix reads it afterwards; keeping and changing it later has no effect. |
 
@@ -80,7 +80,7 @@ Recipient sets in events are removal-only: removing is supported, adding throws
 - Gameplay hook handlers that throw count as passing. Scenario hooks keep their per-match failure
   limit, after which the scenario is disabled for that match.
 - Validation runs after your changes: setters on event payloads reject invalid values (negative or
-  non-finite magnitudes, empty items, unknown celebration IDs) with `IllegalArgumentException`, and
+  non-finite magnitudes, empty items, unknown victory effect IDs) with `IllegalArgumentException`, and
   identity masks still require a free alias.
 
 ## 5. Privacy and authority

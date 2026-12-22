@@ -66,6 +66,8 @@ public interface GliderService {
     /**
      * Shows a glider on the player's back where they stand, to them alone, for about five seconds,
      * as the cosmetics menu does. Moving away, teleporting or starting to glide ends it early.
+     * Refused while the player is in a game (its waiting lobby included), spectating, dead,
+     * riding or gliding.
      *
      * @return whether the preview shows
      */

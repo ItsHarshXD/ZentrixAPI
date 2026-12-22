@@ -233,6 +233,13 @@ public interface CosmeticsService {
      * The cosmetic in effect for an online player: the one they chose while they can still use it,
      * otherwise the type's default.
      *
+     * <p>Since 1.17.0, for a player who chose Random this is the pick for where they are now -
+     * the match they are in, or the lobby between matches - made by this call on the main thread
+     * if none was made yet. Off the main thread only a pick already made is returned.
+     *
+     * <p>Once a match has started this is what they had chosen when it did: a choice changed
+     * during the match plays from the next. In its waiting lobby a change still counts for it.</p>
+     *
      * @return empty when they chose none and the type has no default
      * @since 1.11.0
      */
@@ -350,6 +357,9 @@ public interface CosmeticsService {
      * {@link dev.itsharshxd.zentrix.api.events.cosmetics.CosmeticPreviewEvent} may refuse it. A
      * preview does not need the player to own the cosmetic. Classes have no previews. Main thread.
      *
+     * <p>Refused, without firing the event, while the player is in a game (its waiting lobby
+     * included), spectating, dead, riding or gliding.</p>
+     *
      * <p>When the server previews in the showcase, the preview shows on the player's still model
      * instead, addons' types included. Their handler receives a
      * {@link CosmeticPreview} with the model's location.</p>
@@ -395,4 +405,153 @@ public interface CosmeticsService {
     @NotNull
     Registration registerType(@NotNull Plugin owner, @NotNull CosmeticTypeDefinition definition,
                               @NotNull CosmeticHandler handler);
+
+    // ------------------------------------------------------------------
+    // Random (since 1.17.0)
+    // ------------------------------------------------------------------
+
+    /**
+     * Whether an online player chose Random in a type, as last read: every match then picks one of
+     * the cosmetics they can use there, as owned, permitted and unexpired at that moment, and picks
+     * again should they lose it during the match.
+     *
+     * @since 1.17.0
+     */
+    default boolean isRandom(@NotNull UUID playerId, @NotNull CosmeticTypeKey type) {
+        return getOwnership(playerId, type).random();
+    }
+
+    /**
+     * What a Random choice picks among for an online player now: every cosmetic of the type they
+     * can use, the default included, in the server's order. Empty for a type that does not exist
+     * or is not available. Main thread.
+     *
+     * @since 1.17.0
+     */
+    @NotNull
+    default List<Cosmetic> getRandomCandidates(@NotNull Player player, @NotNull CosmeticTypeKey type) {
+        return List.of();
+    }
+
+    /**
+     * Chooses Random as the player's own choice, exactly as the Random entry of {@code /cosmetics}
+     * does, with the same events as {@link #equip}: they hear it through
+     * {@link dev.itsharshxd.zentrix.api.events.cosmetics.CosmeticSelectEvent#isRandom()} and
+     * {@link dev.itsharshxd.zentrix.api.events.cosmetics.CosmeticEquipEvent#isRandom()}. Main thread.
+     *
+     * @return completes on the main thread: {@code SUCCESS}, {@code UNCHANGED} when Random is
+     *         already chosen, {@code UNKNOWN}, {@code CANCELLED}, or {@code UNAVAILABLE} and
+     *         {@code FAILED} when it could not be saved
+     * @since 1.17.0
+     */
+    @NotNull
+    default CompletableFuture<CosmeticResult> equipRandom(@NotNull Player player, @NotNull CosmeticTypeKey type) {
+        return CompletableFuture.completedFuture(
+                CosmeticResult.of(CosmeticResult.Status.UNAVAILABLE, "Random requires Zentrix API 1.17.0"));
+    }
+
+    /**
+     * Stores Random as a player's choice in any type, online or offline, without the events of a
+     * player's own choice, as {@link #select(UUID, CosmeticTypeKey, String)} stores one cosmetic.
+     * {@code select(playerId, type, null)} goes back to the default.
+     *
+     * @return completes on the main thread with the change
+     * @since 1.17.0
+     */
+    @NotNull
+    default CompletableFuture<CosmeticChange> selectRandom(@NotNull UUID playerId, @NotNull CosmeticTypeKey type) {
+        return CompletableFuture.failedFuture(
+                new UnsupportedOperationException("Random requires Zentrix API 1.17.0"));
+    }
+
+    // ------------------------------------------------------------------
+    // Rarities (since 1.17.0)
+    // ------------------------------------------------------------------
+
+    /**
+     * Every rarity of {@code content/cosmetics/rarities.yml}, from the most common to the rarest,
+     * as last loaded. Empty when the owner set up none.
+     *
+     * @since 1.17.0
+     */
+    @NotNull
+    default List<CosmeticRarity> getRarities() {
+        return List.of();
+    }
+
+    /**
+     * The rarity an ID names, ignoring case, while the file lists it.
+     *
+     * @since 1.17.0
+     */
+    @NotNull
+    default Optional<CosmeticRarity> getRarity(@NotNull String rarityId) {
+        for (CosmeticRarity rarity : getRarities()) {
+            if (rarity.id().equalsIgnoreCase(rarityId.trim())) {
+                return Optional.of(rarity);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * The rarity one cosmetic of any type is tagged with: by the owner for Zentrix's own, by its
+     * definition's rarity label for an addon's, matched to a rarity's ID or name.
+     *
+     * @return empty when the cosmetic does not exist or has no rarity of the server's
+     * @since 1.17.0
+     */
+    @NotNull
+    default Optional<CosmeticRarity> getRarity(@NotNull CosmeticTypeKey type, @NotNull String cosmeticId) {
+        return getCosmetic(type, cosmeticId).flatMap(Cosmetic::getRarityId).flatMap(this::getRarity);
+    }
+
+    // ------------------------------------------------------------------
+    // Display settings (since 1.17.0)
+    // ------------------------------------------------------------------
+
+    /**
+     * What an online player sees of cosmetics: whether they hide other players' and whether they
+     * reduce effects, the server's defaults applied where they chose nothing. Readable from any
+     * thread; before their data is read, the server's defaults.
+     *
+     * @since 1.17.0
+     */
+    @NotNull
+    default CosmeticDisplaySettings getDisplay(@NotNull UUID playerId) {
+        return CosmeticDisplaySettings.FULL;
+    }
+
+    /**
+     * How a viewer should see a cosmetic, by their display settings: hidden when it is another
+     * player's and they hide those, reduced when they reduce effects, otherwise in full. An addon
+     * drawing its own cosmetics asks this per viewer. Readable from any thread.
+     *
+     * @param ownerId whose cosmetic it is, or null when it is nobody's in particular, which only
+     *                reduced effects affect
+     * @since 1.17.0
+     */
+    @NotNull
+    default CosmeticView getView(@NotNull Player viewer, @Nullable UUID ownerId) {
+        return getDisplay(viewer.getUniqueId()).viewOf(ownerId == null || ownerId.equals(viewer.getUniqueId()));
+    }
+
+    /**
+     * Stores a player's display settings, online or offline, as {@code /cosmetics -> Display
+     * Settings} does. An online player's
+     * {@link dev.itsharshxd.zentrix.api.events.cosmetics.CosmeticDisplayChangeEvent} follows when
+     * what they see changed.
+     *
+     * @param hideOthers     whether they hide other players' cosmetics, or null for the server's
+     *                       default
+     * @param reducedEffects whether they reduce effects, or null for the server's default
+     * @return completes on the main thread, or exceptionally while storage is unavailable
+     * @since 1.17.0
+     */
+    @NotNull
+    default CompletableFuture<Void> setDisplay(@NotNull UUID playerId, @Nullable Boolean hideOthers,
+                                               @Nullable Boolean reducedEffects) {
+        return CompletableFuture.failedFuture(
+                new UnsupportedOperationException("Display settings require Zentrix API 1.17.0"));
+    }
 }

@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * A source of custom items addressed as {@code <namespace>:<id>}, next to Zentrix's built-in
- * {@code custom:}, {@code itemsadder:} and {@code nexo:} prefixes.
+ * {@code custom:}, {@code itemsadder:}, {@code nexo:}, {@code craftengine:} and {@code mmoitems:} prefixes.
  *
  * <p>Once registered through {@link ItemService#registerItemProvider}, identifiers in the provider's
  * namespace work wherever Zentrix resolves or matches item identifiers through its item manager:
@@ -27,7 +27,8 @@ public interface ItemProvider {
     /**
      * The namespace identifiers of this provider start with, without the colon: lowercase
      * {@code a-z}, {@code 0-9}, {@code _} and {@code -}. {@code custom}, {@code itemsadder},
-     * {@code nexo}, {@code minecraft} and {@code zentrix} are reserved.
+     * {@code nexo}, {@code craftengine}, {@code mmoitems}, {@code minecraft} and {@code zentrix}
+     * are reserved.
      */
     @NotNull
     String getNamespace();

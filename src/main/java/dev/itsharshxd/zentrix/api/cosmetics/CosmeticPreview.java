@@ -13,14 +13,22 @@ import org.jetbrains.annotations.NotNull;
  * cosmetic shows at the model's location instead - not on the player, who may be some distance
  * away.
  *
- * @param location where the cosmetic should appear
- * @param showcase whether the preview shows in the showcase
+ * @param location       where the cosmetic should appear
+ * @param showcase       whether the preview shows in the showcase
+ * @param reducedEffects whether the player asked for reduced effects in their display settings:
+ *                       show it with far fewer particles and no fireworks or flashes, as
+ *                       {@link CosmeticView#REDUCED} describes (since 1.17.0)
  * @since 1.13.0
  */
-public record CosmeticPreview(@NotNull Location location, boolean showcase) {
+public record CosmeticPreview(@NotNull Location location, boolean showcase, boolean reducedEffects) {
 
     public CosmeticPreview {
         Objects.requireNonNull(location, "location");
         location = location.clone();
+    }
+
+    /** A preview in full, as API 1.13.0 described it. */
+    public CosmeticPreview(@NotNull Location location, boolean showcase) {
+        this(location, showcase, false);
     }
 }

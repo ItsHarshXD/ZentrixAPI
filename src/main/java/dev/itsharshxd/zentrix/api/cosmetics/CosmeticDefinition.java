@@ -95,7 +95,14 @@ public final class CosmeticDefinition {
         return lore;
     }
 
-    /** The rarity label, in Zentrix's colour format, such as {@code &6Legendary}. */
+    /**
+     * The rarity label, in Zentrix's colour format, such as {@code &6Legendary}.
+     *
+     * <p>Since 1.17.0, a label naming one of the server's rarities - by its ID, such as
+     * {@code legendary}, or by its name, colours aside - makes the cosmetic that
+     * {@link CosmeticRarity}: menus then show the server's name for it, sort and filter by it, and
+     * count it in the player's collection. Any other label shows as written.
+     */
     @NotNull
     public Optional<String> getRarity() {
         return Optional.ofNullable(rarity);
@@ -163,7 +170,11 @@ public final class CosmeticDefinition {
             return this;
         }
 
-        /** The rarity label, in Zentrix's colour format, or null for none. */
+        /**
+         * The rarity label, in Zentrix's colour format, or null for none. A rarity ID of
+         * {@code content/cosmetics/rarities.yml}, such as {@code legendary}, uses the server's
+         * rarity (since 1.17.0); see {@link CosmeticDefinition#getRarity()}.
+         */
         @NotNull
         public Builder rarity(@Nullable String rarity) {
             this.rarity = rarity == null || rarity.isBlank() ? null : rarity;

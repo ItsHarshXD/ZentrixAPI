@@ -154,8 +154,10 @@ public interface PerkService {
 
     /**
      * Unregisters an addon perk. Its values in {@code perks.yml} and its stored boosts are kept.
+     * Main thread, as registering is.
      *
      * @return whether it was registered
+     * @throws IllegalStateException off the main thread
      * @since 1.16.0
      */
     boolean unregisterPerk(@NotNull String key);

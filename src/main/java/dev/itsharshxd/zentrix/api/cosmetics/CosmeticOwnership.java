@@ -26,18 +26,26 @@ import org.jetbrains.annotations.Nullable;
  * {@code category} is null. Ownership read through the 1.8.0 methods, which take a
  * {@link CosmeticCategory}, always has one.
  *
+ * <p>Since 1.17.0 a player may choose Random instead of one cosmetic: every match then picks one
+ * of the cosmetics they can use in the type, as owned, permitted and unexpired at that moment.
+ * Random has no {@code selected} ID; {@link #random()} tells it apart from the server's default.
+ *
  * @param category the built-in category, or null for an addon's type
  * @param owned    the owned cosmetic IDs, in the order they were granted
- * @param selected the chosen cosmetic's ID, or null for the server's default
+ * @param selected the chosen cosmetic's ID, or null for the server's default or Random
  * @param expiries when each timed cosmetic expires, by ID; empty when every one is permanent
  * @param type     the type, built-in or an addon's (since 1.11.0)
+ * @param random   whether the player chose Random (since 1.17.0)
  * @since 1.8.0
  */
 public record CosmeticOwnership(
         @Nullable CosmeticCategory category, @NotNull Set<String> owned, @Nullable String selected,
-        @NotNull Map<String, Instant> expiries, @NotNull CosmeticTypeKey type) {
+        @NotNull Map<String, Instant> expiries, @NotNull CosmeticTypeKey type, boolean random) {
 
     public CosmeticOwnership {
+        if (random) {
+            selected = null;
+        }
         if (type == null) {
             type = CosmeticTypeKey.of(Objects.requireNonNull(category, "category"));
         } else if (category == null) {
@@ -56,6 +64,25 @@ public record CosmeticOwnership(
         }
         owned = ids;
         expiries = Collections.unmodifiableMap(timed);
+    }
+
+    /** Ownership without a Random choice, as API 1.11.0 described it. */
+    public CosmeticOwnership(
+            @Nullable CosmeticCategory category, @NotNull Set<String> owned, @Nullable String selected,
+            @NotNull Map<String, Instant> expiries, @NotNull CosmeticTypeKey type) {
+        this(category, owned, selected, expiries, type, false);
+    }
+
+    /**
+     * Ownership of any type, Random chosen or not.
+     *
+     * @param random whether the player chose Random, in which case {@code selected} is ignored
+     * @since 1.17.0
+     */
+    public CosmeticOwnership(
+            @NotNull CosmeticTypeKey type, @NotNull Set<String> owned, @Nullable String selected,
+            @NotNull Map<String, Instant> expiries, boolean random) {
+        this(null, owned, selected, expiries, Objects.requireNonNull(type, "type"), random);
     }
 
     /** Ownership of a built-in category, as API 1.9.0 described it. */
@@ -97,7 +124,10 @@ public record CosmeticOwnership(
         return owned.contains(id);
     }
 
-    /** The chosen cosmetic while the player still owns it; empty means the server's default. */
+    /**
+     * The chosen cosmetic while the player still owns it; empty means the server's default, or
+     * Random when {@link #random()}.
+     */
     @NotNull
     public Optional<String> getEffectiveSelection() {
         return selected != null && owned.contains(selected) ? Optional.of(selected) : Optional.empty();

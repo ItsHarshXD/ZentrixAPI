@@ -2,7 +2,7 @@
 
 This guide explains how addon contributions are owned, ordered and cleaned up, so several addons
 can customize the same Zentrix feature without depending on load order or on Zentrix internals.
-It covers API 1.16.0. For threading and result semantics see [THREADING.md](THREADING.md).
+It covers API 1.17.0. For threading and result semantics see [THREADING.md](THREADING.md).
 
 ## 1. Ways to customize a feature
 
@@ -11,8 +11,8 @@ Zentrix offers four kinds of extension point. Each service documents which one i
 | Kind | What it does | Examples |
 |---|---|---|
 | **Observe** | A notification after something happened. It cannot be cancelled. | `SpectatorStartEvent`, `CosmeticOwnershipChangeEvent`, `LootRefillEvent`, `CustomGameStateChangeEvent`, `SettingChangeEvent`, `IdentityUnmaskEvent` |
-| **Intercept** | A Bukkit event fired *before* Zentrix applies a decision. Cancelling it or changing its documented mutable fields changes the outcome. | `ChatMessageEvent`, `ClassAbilityProcEvent`, `ClassKitGrantEvent`, `LootContainerFillEvent`, `RevivalItemConsumeEvent`, `GliderDeployEvent`, `VictoryCelebrationEvent`, `IdentityMaskEvent`, `CosmeticSelectEvent`, `CosmeticEquipEvent`, `CosmeticUnlockEvent`, `CosmeticPreviewEvent`, `CosmeticTriggerEvent`, `SpectatorCameraEvent` |
-| **Contribute** | An owned registration that Zentrix consults every time a decision is made. | `GameplayHookService`, `ScoreboardService` sidebar contributors, `ItemService#registerItemProvider`, `PlaceholderService`, `LocaleService#registerMessages`, `CompassTrackerService#registerTargetFilter`, `CosmeticsService#registerType`, `GuiLayoutService#registerBackgroundCondition`, `GuiLayoutService#registerBackgroundResolver` |
+| **Intercept** | A Bukkit event fired *before* Zentrix applies a decision. Cancelling it or changing its documented mutable fields changes the outcome. | `ChatMessageEvent`, `ClassAbilityProcEvent`, `ClassKitGrantEvent`, `LootContainerFillEvent`, `RevivalItemConsumeEvent`, `GliderDeployEvent`, `VictoryEffectEvent` (`VictoryCelebrationEvent` before 1.17.0, which still works), `IdentityMaskEvent`, `CosmeticSelectEvent`, `CosmeticEquipEvent`, `CosmeticUnlockEvent`, `CosmeticPreviewEvent`, `CosmeticTriggerEvent`, `SpectatorCameraEvent` |
+| **Contribute** | An owned registration that Zentrix consults every time a decision is made. | `GameplayHookService`, `ScoreboardService` sidebar contributors, `ItemService#registerItemProvider`, `PlaceholderService`, `LocaleService#registerMessages`, `CompassTrackerService#registerTargetFilter`, `CosmeticsService#registerType`, `GuiLayoutService#registerBackgroundCondition`, `GuiLayoutService#registerBackgroundResolver`, `ChallengeService#register`, `#registerObjectiveType`, `#registerConditionType`, `#registerRewardType` |
 | **Operate** | A service method that performs the same operation a command or menu performs, with a result. | `CustomGameService#join`, `PhaseService#advancePhase`, `SettingsService#set`, `GameLootService#refill`, `RevivalService#checkRevival`, `CosmeticsService#grant`, `CosmeticsService#equip`, `CosmeticsService#purchase` |
 
 Prefer the narrowest kind that does the job: observe when you only react, intercept when you need
@@ -44,6 +44,7 @@ Identifiers you contribute live in your own namespace:
 |---|---|---|
 | Placeholders | `%zentrix_<namespace>:<key>%` | `zentrix` |
 | Cosmetic types | `<plugin namespace>:<key>`, from `CosmeticTypeKey.of(plugin, key)` | `zentrix` |
+| Challenges, objective, condition and reward types | `<namespace>:<name>` | `zentrix` |
 | Menu background conditions and values | `<plugin namespace>:<name>`, from `MenuBackgroundCondition.nameOf(plugin, name)` | - |
 | Item providers | `<namespace>:<id>` | `custom`, `itemsadder`, `nexo`, `minecraft`, `zentrix` |
 | Locale messages | keys you register under your plugin | built-in keys can only be overridden through `registerOverrides` |
@@ -64,6 +65,7 @@ Every contribution point declares how several contributions combine.
 | Compass target filters | All filters must accept a target. |
 | Locale overrides | Layered over the active locale file by `priority`; removing a layer restores the next value without rewriting the file. |
 | Cosmetic types | One registration per key. Types list in `/cosmetics` after the built-in categories, in registration order. |
+| Challenge registrations | One registration per key. Addon challenges list after the server's own, in registration order; `ChallengeProgressEvent` and `ChallengeClaimEvent` listeners see every change and run by Bukkit priority. |
 | Menu background conditions and values | One registration per name. Server owners combine them with built-in conditions in `guis.yml`. |
 | Menu background resolvers | Resolvers for the menu first, then those for every menu, each in registration order. The first one that does not `keep()` decides. |
 
@@ -148,6 +150,32 @@ model's location: override
 `startPreview(Player, CosmeticDefinition, CosmeticPreview, Runnable)` and use
 `preview.location()`. The older `startPreview(Player, CosmeticDefinition, Runnable)` still runs,
 on the player, for handlers that do not.
+
+### Random, rarities and display settings (1.17.0)
+
+```java
+// Random: every match picks one of the cosmetics the player can use in the type.
+cosmetics.equipRandom(player, key);               // as the menu's Random entry, with events
+cosmetics.isRandom(player.getUniqueId(), key);
+cosmetics.getRandomCandidates(player, key);       // what it picks among now
+cosmetics.getEquipped(player, key);               // the pick for this match
+
+// Rarities from content/cosmetics/rarities.yml, most common first.
+for (CosmeticRarity rarity : cosmetics.getRarities()) { /* id, name, icon, rank */ }
+cosmetics.getRarity(key, id);                     // the rarity one cosmetic is tagged with
+CosmeticDefinition.builder("crown").rarity("legendary");   // an ID uses the server's rarity
+
+// Display settings: show what you draw to each viewer as they chose.
+switch (cosmetics.getView(viewer, wearer.getUniqueId())) {
+    case FULL -> drawFull(viewer);
+    case REDUCED -> drawFewParticles(viewer);     // no fireworks or flashes
+    case HIDDEN -> { }                            // they hide other players' cosmetics
+}
+```
+
+Zentrix applies display settings to its own cosmetics only; a type that shows things to other
+players should check `getView` per viewer, react to `CosmeticDisplayChangeEvent` for what is
+already showing, and tone previews down when `CosmeticPreview#reducedEffects()`.
 
 ## 7. Menu backgrounds
 

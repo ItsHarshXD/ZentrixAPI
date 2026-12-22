@@ -178,8 +178,12 @@ public interface PhaseService {
 
     /**
      * Gets the total duration of all phases combined, in seconds.
+     * <p>
+     * Returns {@code -1} when any configured phase is endless (runs until the match ends), as the
+     * sequence then has no fixed length.
+     * </p>
      *
-     * @return Total phase duration
+     * @return Total phase duration, or {@code -1} when any phase is endless
      */
     int getTotalPhaseDuration();
 

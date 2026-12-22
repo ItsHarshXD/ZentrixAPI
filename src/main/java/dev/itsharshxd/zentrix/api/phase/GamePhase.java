@@ -63,8 +63,12 @@ public interface GamePhase {
 
     /**
      * Gets the duration of this phase in seconds.
+     * <p>
+     * <b>Since 1.16.0</b>, returns {@code -1} for an endless phase, one that runs until the match
+     * ends.
+     * </p>
      *
-     * @return Duration in seconds
+     * @return Duration in seconds, or {@code -1} for an endless phase
      */
     int getDuration();
 

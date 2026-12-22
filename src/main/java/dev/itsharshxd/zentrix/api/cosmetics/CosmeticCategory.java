@@ -11,7 +11,7 @@ import org.jetbrains.annotations.Nullable;
  * @since 1.8.0
  */
 public enum CosmeticCategory {
-    /** The celebration played when the player wins. */
+    /** The victory effect played when the player wins. */
     VICTORY_EFFECTS("victory-effects"),
     /** The glider the player flies into the map with. */
     GLIDERS("gliders"),

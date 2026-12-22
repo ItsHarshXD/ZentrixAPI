@@ -34,6 +34,12 @@ public enum RejoinEligibility {
     TEAM_GONE,
     /** Their team was eliminated and the configuration does not bring it back. */
     TEAM_ELIMINATED,
+    /**
+     * The match's current phase does not allow rejoining. A later phase may allow it again.
+     *
+     * @since 1.17.0
+     */
+    PHASE_DISABLED,
     /** A {@code PlayerJoinGameEvent} listener refused the return. */
     CANCELLED,
     /** The return failed, for example because the teleport was refused; nothing changed. */

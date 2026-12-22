@@ -318,10 +318,16 @@ public interface ZentrixGame {
     /**
      * Gets the time remaining in the current phase, in seconds.
      * <p>
-     * Returns 0 if no phase is active.
+     * Returns 0 if no phase is active or the phases are paused.
+     * </p>
+     * <p>
+     * <b>Since 1.16.0</b>, returns {@code -1} while the current phase is endless (it runs until the
+     * match ends). Code that treats {@code remaining <= 0} as "the phase is ending" must check for
+     * {@code -1} first.
      * </p>
      *
-     * @return Seconds remaining in current phase
+     * @return Seconds remaining in current phase, {@code 0} without one, or {@code -1} for an
+     *         endless phase
      */
     int getPhaseTimeRemaining();
 

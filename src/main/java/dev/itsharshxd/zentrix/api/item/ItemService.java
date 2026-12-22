@@ -154,6 +154,8 @@ public interface ItemService {
      *   <li>"custom:item_id" - Custom Zentrix items</li>
      *   <li>"itemsadder:namespace:id" - ItemsAdder items</li>
      *   <li>"nexo:id" - Nexo items</li>
+     *   <li>"craftengine:namespace:id" - CraftEngine items</li>
+     *   <li>"mmoitems:TYPE:ID" - MMOItems items, generated afresh on each call</li>
      *   <li>"MATERIAL_NAME" - Vanilla materials</li>
      * </ul>
      * </p>
