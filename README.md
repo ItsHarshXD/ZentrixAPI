@@ -142,6 +142,10 @@ platform.getCapability(ZentrixCapabilities.CORNUCOPIA); // AVAILABLE, RESTRICTED
   for none, stepped through in phase order), with `ScenarioSetting.sound(...)` and
   `ScenarioSetting.phase(...)`. Read either with `ScenarioSettings#getString`. A `switch` over
   `ScenarioSettingType` needs a default branch.
+- **Renamed settings report a change twice.** Many `settings.yml` paths were renamed. Changing such a
+  setting fires `SettingChangeEvent` with the current path and then with the former one, so a
+  listener that compares either keeps working. One that handles every change, such as an audit log,
+  should skip events whose `isFormerPath()` is true.
 
 ### Behaviour changes in 1.16.0
 
