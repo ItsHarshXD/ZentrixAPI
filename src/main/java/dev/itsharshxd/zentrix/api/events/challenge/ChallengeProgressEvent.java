@@ -2,7 +2,6 @@ package dev.itsharshxd.zentrix.api.events.challenge;
 
 import dev.itsharshxd.zentrix.api.challenge.ChallengeDefinition;
 import dev.itsharshxd.zentrix.api.challenge.ObjectiveTrigger;
-import dev.itsharshxd.zentrix.api.challenge.RotationType;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,12 +11,14 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Called before progress is added to a challenge or a rotation slot. Cancel it to count nothing;
- * change the amount to count more or less. Progress that reaches the target completes it.
+ * Called before progress is added to a challenge. Cancel it to count nothing; change the amount to
+ * count more or less. Progress that reaches the target completes it.
  *
  * <p>For objectives that keep the best single value, the amount is how much the best grew; for
- * distinct objectives it is {@code 1} per new value. In a combined or sequenced match challenge
- * each step reports its own progress, against its own target.
+ * distinct objectives it is {@code 1} per new value. In a challenge reached within a match, a
+ * combined or sequenced objective reports the progress of each step, against its own target. The
+ * match or day a repeated challenge then counts, such as the third win in a row, fires no event of
+ * its own.
  *
  * @since 1.17.0
  */
@@ -43,10 +44,9 @@ public final class ChallengeProgressEvent extends ChallengeEvent implements Canc
     private boolean cancelled;
 
     public ChallengeProgressEvent(@NotNull UUID playerId, @NotNull ChallengeDefinition challenge,
-                                  @Nullable RotationType rotation, @NotNull Cause cause,
-                                  @Nullable ObjectiveTrigger trigger, double current, double target,
-                                  double amount) {
-        super(playerId, challenge, rotation);
+                                  @NotNull Cause cause, @Nullable ObjectiveTrigger trigger, double current,
+                                  double target, double amount) {
+        super(playerId, challenge);
         this.cause = Objects.requireNonNull(cause, "cause");
         this.trigger = trigger;
         this.current = current;
@@ -70,7 +70,7 @@ public final class ChallengeProgressEvent extends ChallengeEvent implements Canc
         return current;
     }
 
-    /** The progress that completes the challenge's next tier, or the slot. */
+    /** The progress that completes the objective, or the challenge's next tier. */
     public double getTarget() {
         return target;
     }

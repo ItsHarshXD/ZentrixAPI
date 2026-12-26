@@ -7,9 +7,9 @@ import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Called after a fail rule ended a match challenge for a player for the rest of their match, such
- * as eating a golden apple during "No Gapples". The challenge can be tried again next match.
- * Observe only.
+ * Called after a fail rule ended a challenge for a player for the rest of their match, such as
+ * eating a golden apple during "No Gapples". The challenge can be tried again next match. Observe
+ * only.
  *
  * @since 1.17.0
  */
@@ -22,7 +22,7 @@ public final class ChallengeFailEvent extends ChallengeEvent {
     /** @param ruleType the objective type of the fail rule that matched */
     public ChallengeFailEvent(@NotNull UUID playerId, @NotNull ChallengeDefinition challenge,
                               @NotNull String ruleType) {
-        super(playerId, challenge, null);
+        super(playerId, challenge);
         this.ruleType = Objects.requireNonNull(ruleType, "ruleType");
     }
 

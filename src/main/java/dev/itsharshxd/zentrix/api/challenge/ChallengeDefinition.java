@@ -1,7 +1,9 @@
 package dev.itsharshxd.zentrix.api.challenge;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -10,23 +12,24 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * One challenge: what it is called, what a player has to do, what it grants, and where it counts.
+ * One challenge: what it is called, the sets it can be drawn into, what a player has to do, what
+ * it grants, and where it counts.
  *
- * <p>Challenges come from {@code content/challenges.yml}, where server owners write them, or from
+ * <p>Challenges come from {@code content/challenges/}, where server owners write them, or from
  * addons through {@link ChallengeService#register}. Either way they are built from four pieces:
  * an {@linkplain ChallengeObjective objective} (with its conditions), optional fail rules that end
- * a match challenge for that match, {@linkplain ChallengeReward rewards} - or {@linkplain
- * ChallengeTier tiers} of rewards for a lifetime challenge - and {@linkplain ChallengeFilters
+ * the challenge for a match, {@linkplain ChallengeReward rewards} - or {@linkplain ChallengeTier
+ * tiers} of rewards for a {@link ChallengeScope#SET} challenge - and {@linkplain ChallengeFilters
  * filters} on the matches it counts in.
  *
  * <pre>{@code
  * ChallengeDefinition zombies = ChallengeDefinition.builder("myaddon:zombie_hunter")
  *         .name("&aZombie Hunter")
- *         .description(List.of("Kill 50 zombies during matches."))
- *         .category("combat")
+ *         .description(List.of("Kill 50 zombies this week."))
+ *         .sets(List.of("weekly"))
  *         .difficulty("medium")
  *         .icon("ZOMBIE_HEAD")
- *         .scope(ChallengeScope.LIFETIME)
+ *         .scope(ChallengeScope.SET)
  *         .objective(ChallengeObjective.of("myaddon:zombie_kill").amount(50).build())
  *         .rewards(List.of(ChallengeReward.points(25), ChallengeReward.currency(100)))
  *         .build();
@@ -47,10 +50,11 @@ public final class ChallengeDefinition {
     private final String id;
     private final String name;
     private final List<String> description;
-    private final String category;
+    private final List<String> sets;
     private final String difficulty;
     private final String icon;
     private final ChallengeScope scope;
+    private final int times;
     private final boolean secret;
     private final String hint;
     private final boolean teamShared;
@@ -60,20 +64,17 @@ public final class ChallengeDefinition {
     private final List<ChallengeReward> rewards;
     private final List<ChallengeTier> tiers;
     private final ChallengeFilters filters;
-    private final ChallengeRotation rotation;
-    private final ChallengeRequirements requirements;
-    private final ChallengeAvailability availability;
-    private final ChallengeRepeat repeat;
     private final ChallengeOptions options;
 
     private ChallengeDefinition(Builder builder) {
         this.id = builder.id;
         this.name = builder.name;
         this.description = List.copyOf(builder.description);
-        this.category = builder.category;
+        this.sets = List.copyOf(builder.sets);
         this.difficulty = builder.difficulty;
         this.icon = builder.icon;
         this.scope = builder.scope;
+        this.times = builder.scope.isRepeated() ? builder.times : 1;
         this.secret = builder.secret;
         this.hint = builder.hint;
         this.teamShared = builder.teamShared;
@@ -85,10 +86,6 @@ public final class ChallengeDefinition {
         sorted.sort(Comparator.comparingDouble(ChallengeTier::amount));
         this.tiers = List.copyOf(sorted);
         this.filters = builder.filters;
-        this.rotation = builder.rotation;
-        this.requirements = builder.requirements;
-        this.availability = builder.availability;
-        this.repeat = builder.repeat;
         this.options = builder.options;
     }
 
@@ -115,10 +112,13 @@ public final class ChallengeDefinition {
         return description;
     }
 
-    /** The category ID, such as {@code combat}. */
+    /**
+     * The sets the challenge can be drawn into, by ID. Empty for none, when it is only in play in
+     * a set whose owner picked it.
+     */
     @NotNull
-    public String getCategory() {
-        return category;
+    public List<String> getSets() {
+        return sets;
     }
 
     /** The difficulty ID, such as {@code hard}. */
@@ -138,6 +138,14 @@ public final class ChallengeDefinition {
         return scope;
     }
 
+    /**
+     * In how many matches or on how many days the objective must be reached, for a
+     * {@linkplain ChallengeScope#isRepeated() repeated} scope; {@code 1} for any other.
+     */
+    public int getTimes() {
+        return times;
+    }
+
     /** Whether the challenge is hidden as {@code ???} with only its hint until completed. */
     public boolean isSecret() {
         return secret;
@@ -154,7 +162,7 @@ public final class ChallengeDefinition {
         return teamShared;
     }
 
-    /** Whether the challenge is in play. A disabled challenge keeps everyone's progress. */
+    /** Whether the challenge is in play: one that is not is never drawn. */
     public boolean isEnabled() {
         return enabled;
     }
@@ -165,7 +173,7 @@ public final class ChallengeDefinition {
     }
 
     /**
-     * Single objectives that fail a match challenge for the rest of the match when any of their
+     * Single objectives that fail the challenge for the rest of the match when any of their
      * triggers meets its conditions, such as eating a golden apple for "No Gapples".
      */
     @NotNull
@@ -179,7 +187,7 @@ public final class ChallengeDefinition {
         return rewards;
     }
 
-    /** The tiers of a lifetime challenge, lowest amount first; empty for one completion. */
+    /** The tiers of a {@link ChallengeScope#SET} challenge, lowest amount first; empty for one completion. */
     @NotNull
     public List<ChallengeTier> getTiers() {
         return tiers;
@@ -195,14 +203,18 @@ public final class ChallengeDefinition {
     }
 
     /**
-     * The progress a tier completes at, counting from 0. An untiered challenge's only tier is
-     * its objective's amount, or {@code 1} for a composite objective.
+     * The progress a tier completes at, counting from 0. An untiered challenge's only tier is how
+     * many {@linkplain #getTimes() times} the objective must be reached for a repeated scope, its
+     * objective's amount otherwise, or {@code 1} for a composite objective.
      */
     public double getTarget(int tier) {
-        if (tiers.isEmpty()) {
-            return objective.isComposite() ? 1.0D : objective.getAmount();
+        if (!tiers.isEmpty()) {
+            return tiers.get(Math.max(0, Math.min(tier, tiers.size() - 1))).amount();
         }
-        return tiers.get(Math.max(0, Math.min(tier, tiers.size() - 1))).amount();
+        if (scope.isRepeated()) {
+            return times;
+        }
+        return objective.isComposite() ? 1.0D : objective.getAmount();
     }
 
     /** The rewards of a tier, counting from 0. */
@@ -217,29 +229,6 @@ public final class ChallengeDefinition {
     @NotNull
     public ChallengeFilters getFilters() {
         return filters;
-    }
-
-    @NotNull
-    public ChallengeRotation getRotation() {
-        return rotation;
-    }
-
-    /** What a player needs before the challenge unlocks. */
-    @NotNull
-    public ChallengeRequirements getRequirements() {
-        return requirements;
-    }
-
-    /** When the challenge is in play. */
-    @NotNull
-    public ChallengeAvailability getAvailability() {
-        return availability;
-    }
-
-    /** Whether, and how often, the challenge can be completed again. */
-    @NotNull
-    public ChallengeRepeat getRepeat() {
-        return repeat;
     }
 
     /** The challenge's own settings in place of the server's. */
@@ -257,13 +246,20 @@ public final class ChallengeDefinition {
 
     @NotNull
     public Builder toBuilder() {
-        Builder builder = new Builder(id);
+        return toBuilder(id);
+    }
+
+    /** A copy of the challenge under another ID, to change and build. */
+    @NotNull
+    public Builder toBuilder(@NotNull String copyId) {
+        Builder builder = new Builder(copyId);
         builder.name = name;
         builder.description.addAll(description);
-        builder.category = category;
+        builder.sets.addAll(sets);
         builder.difficulty = difficulty;
         builder.icon = icon;
         builder.scope = scope;
+        builder.times = times;
         builder.secret = secret;
         builder.hint = hint;
         builder.teamShared = teamShared;
@@ -273,10 +269,6 @@ public final class ChallengeDefinition {
         builder.rewards.addAll(rewards);
         builder.tiers.addAll(tiers);
         builder.filters = filters;
-        builder.rotation = rotation;
-        builder.requirements = requirements;
-        builder.availability = availability;
-        builder.repeat = repeat;
         builder.options = options;
         return builder;
     }
@@ -285,19 +277,17 @@ public final class ChallengeDefinition {
     public boolean equals(Object other) {
         if (this == other) return true;
         if (!(other instanceof ChallengeDefinition that)) return false;
-        return secret == that.secret && teamShared == that.teamShared && enabled == that.enabled
+        return times == that.times && secret == that.secret && teamShared == that.teamShared && enabled == that.enabled
                 && id.equals(that.id) && name.equals(that.name) && description.equals(that.description)
-                && category.equals(that.category) && difficulty.equals(that.difficulty) && icon.equals(that.icon)
+                && sets.equals(that.sets) && difficulty.equals(that.difficulty) && icon.equals(that.icon)
                 && scope == that.scope && hint.equals(that.hint) && objective.equals(that.objective)
                 && failOn.equals(that.failOn) && rewards.equals(that.rewards) && tiers.equals(that.tiers)
-                && filters.equals(that.filters) && rotation.equals(that.rotation)
-                && requirements.equals(that.requirements) && availability.equals(that.availability)
-                && repeat.equals(that.repeat) && options.equals(that.options);
+                && filters.equals(that.filters) && options.equals(that.options);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, name, category, difficulty, scope, objective, tiers, rewards);
+        return Objects.hash(id, name, sets, difficulty, scope, times, objective, tiers, rewards);
     }
 
     @Override
@@ -310,10 +300,11 @@ public final class ChallengeDefinition {
         private final String id;
         private String name;
         private final List<String> description = new ArrayList<>();
-        private String category = "general";
+        private final LinkedHashSet<String> sets = new LinkedHashSet<>();
         private String difficulty = "medium";
         private String icon = "PAPER";
         private ChallengeScope scope = ChallengeScope.MATCH;
+        private int times = 1;
         private boolean secret;
         private String hint = "";
         private boolean teamShared;
@@ -323,10 +314,6 @@ public final class ChallengeDefinition {
         private final List<ChallengeReward> rewards = new ArrayList<>();
         private final List<ChallengeTier> tiers = new ArrayList<>();
         private ChallengeFilters filters = ChallengeFilters.NONE;
-        private ChallengeRotation rotation = ChallengeRotation.NONE;
-        private ChallengeRequirements requirements = ChallengeRequirements.NONE;
-        private ChallengeAvailability availability = ChallengeAvailability.ALWAYS;
-        private ChallengeRepeat repeat = ChallengeRepeat.NEVER;
         private ChallengeOptions options = ChallengeOptions.DEFAULT;
 
         private Builder(String id) {
@@ -352,9 +339,11 @@ public final class ChallengeDefinition {
             return this;
         }
 
+        /** The sets the challenge can be drawn into, by ID, such as {@code weekly}. */
         @NotNull
-        public Builder category(@NotNull String category) {
-            this.category = Objects.requireNonNull(category, "category").trim().toLowerCase(Locale.ROOT);
+        public Builder sets(@NotNull Collection<String> ids) {
+            sets.clear();
+            ids.forEach(set -> sets.add(set.trim().toLowerCase(Locale.ROOT)));
             return this;
         }
 
@@ -373,6 +362,20 @@ public final class ChallengeDefinition {
         @NotNull
         public Builder scope(@NotNull ChallengeScope scope) {
             this.scope = Objects.requireNonNull(scope, "scope");
+            return this;
+        }
+
+        /**
+         * In how many matches, for {@link ChallengeScope#MATCHES} and
+         * {@link ChallengeScope#MATCH_STREAK}, or on how many days, for {@link ChallengeScope#DAYS},
+         * the objective must be reached; 1 or more. Any other scope ignores it.
+         */
+        @NotNull
+        public Builder times(int times) {
+            if (times < 1) {
+                throw new IllegalArgumentException("A challenge is reached 1 time or more: " + times);
+            }
+            this.times = times;
             return this;
         }
 
@@ -406,7 +409,7 @@ public final class ChallengeDefinition {
             return this;
         }
 
-        /** The fail rules: single objectives whose triggers fail a match challenge for the match. */
+        /** The fail rules: single objectives whose triggers fail the challenge for the match. */
         @NotNull
         public Builder failOn(@NotNull List<ChallengeObjective> rules) {
             failOn.clear();
@@ -435,30 +438,6 @@ public final class ChallengeDefinition {
         }
 
         @NotNull
-        public Builder rotation(@NotNull ChallengeRotation rotation) {
-            this.rotation = Objects.requireNonNull(rotation, "rotation");
-            return this;
-        }
-
-        @NotNull
-        public Builder requirements(@NotNull ChallengeRequirements requirements) {
-            this.requirements = Objects.requireNonNull(requirements, "requirements");
-            return this;
-        }
-
-        @NotNull
-        public Builder availability(@NotNull ChallengeAvailability availability) {
-            this.availability = Objects.requireNonNull(availability, "availability");
-            return this;
-        }
-
-        @NotNull
-        public Builder repeat(@NotNull ChallengeRepeat repeat) {
-            this.repeat = Objects.requireNonNull(repeat, "repeat");
-            return this;
-        }
-
-        @NotNull
         public Builder options(@NotNull ChallengeOptions options) {
             this.options = Objects.requireNonNull(options, "options");
             return this;
@@ -466,8 +445,9 @@ public final class ChallengeDefinition {
 
         /**
          * @throws IllegalStateException when the objective is missing, a fail rule is a composite,
-         *                               or a lifetime challenge uses match-only objective features
-         *                               or fail rules, or a match challenge has tiers
+         *                               or a {@link ChallengeScope#SET} challenge uses fail rules or
+         *                               objective features that only work within one match, or a
+         *                               challenge of any other scope has tiers
          */
         @NotNull
         public ChallengeDefinition build() {
@@ -479,23 +459,17 @@ public final class ChallengeDefinition {
                     throw new IllegalStateException("Challenge " + id + ": a fail rule is a single objective");
                 }
             }
-            if (scope == ChallengeScope.LIFETIME) {
+            if (scope == ChallengeScope.SET) {
                 if (objective.usesMatchOnlyFeatures()) {
                     throw new IllegalStateException("Challenge " + id + ": time windows, sequences, composites"
-                            + " and consecutive objectives need scope MATCH");
+                            + " and consecutive objectives work within one match, so not with scope SET");
                 }
                 if (!failOn.isEmpty()) {
-                    throw new IllegalStateException("Challenge " + id + ": fail rules need scope MATCH");
+                    throw new IllegalStateException("Challenge " + id + ": fail rules work within one match, so not"
+                            + " with scope SET");
                 }
             } else if (!tiers.isEmpty()) {
-                throw new IllegalStateException("Challenge " + id + ": only lifetime challenges have tiers");
-            }
-            if (repeat.isEnabled() && !tiers.isEmpty()) {
-                throw new IllegalStateException("Challenge " + id + ": a tiered challenge repeats through its tiers;"
-                        + " remove repeat or the tiers");
-            }
-            if (requirements.getChallenges().contains(id)) {
-                throw new IllegalStateException("Challenge " + id + ": a challenge cannot require itself");
+                throw new IllegalStateException("Challenge " + id + ": only challenges with scope SET have tiers");
             }
             return new ChallengeDefinition(this);
         }

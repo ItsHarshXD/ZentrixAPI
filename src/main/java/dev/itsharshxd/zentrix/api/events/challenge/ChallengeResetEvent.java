@@ -14,8 +14,8 @@ import org.jetbrains.annotations.Nullable;
  * Called before a player's progress is cleared: one challenge, or everything they have in the
  * challenge system. The player may be offline. Cancel it to keep the progress.
  *
- * <p>Rotations moving on and match challenges starting again each match are
- * part of how challenges work and do not fire this event.
+ * <p>A set changing and progress within a match starting again with the next are part of how
+ * challenges work and do not fire this event.
  *
  * @since 1.17.0
  */

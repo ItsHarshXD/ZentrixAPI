@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 /**
  * Something a challenge can grant. Zentrix's own are listed on {@link ChallengeReward}; an addon
  * adds its own with {@link ChallengeService#registerRewardType}, which challenges, tiers,
- * milestones and rotations then name like a built-in one:
+ * milestones and sets then name like a built-in one:
  *
  * <pre>{@code
  * challenges.registerRewardType(this, new RewardType() {
@@ -51,8 +51,10 @@ public interface RewardType {
     String describe(@NotNull Object value);
 
     /**
-     * Whether the reward scales with multipliers: featured challenges, streaks, game-type and event
-     * multipliers. Points and currency do; a cosmetic or a command does not. Default {@code false}.
+     * Whether the reward scales with multipliers: streaks, boosters, and those of permissions, game
+     * types, arenas and events. Points and currency do; a cosmetic or a command does not. A
+     * challenge that comes back in a later set grants its scalable rewards every time and any
+     * other only once. Default {@code false}.
      */
     default boolean scalable() {
         return false;

@@ -38,8 +38,8 @@ import org.jetbrains.annotations.Nullable;
  *
  * <p>Composite objectives combine others: {@linkplain Kind#ALL_OF all of} them, {@linkplain
  * Kind#ANY_OF any of} them, or a {@linkplain Kind#SEQUENCE sequence} done in order. Composites,
- * time windows and consecutive objectives belong to {@linkplain ChallengeScope#MATCH match}
- * challenges.
+ * time windows and consecutive objectives work {@linkplain ChallengeScope#isWithinMatch() within
+ * one match}, so not with scope {@link ChallengeScope#SET}.
  *
  * <p>Immutable; build one with {@link #of(String)} or the composite factories.
  *

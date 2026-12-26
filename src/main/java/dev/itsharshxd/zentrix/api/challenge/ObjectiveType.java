@@ -13,7 +13,7 @@ import org.jetbrains.annotations.NotNull;
  *
  * <p>Zentrix's own types have plain keys. An addon registers its own under its namespace with
  * {@link ChallengeService#registerObjectiveType}, then fires {@link ObjectiveTrigger}s of it;
- * challenges in {@code content/challenges.yml} can use it like any built-in type:
+ * challenges in {@code content/challenges/} can use it like any built-in type:
  *
  * <pre>{@code
  * challenges.registerObjectiveType(this, ObjectiveType.of("myaddon:zombie_kill", "Zombie Kills",

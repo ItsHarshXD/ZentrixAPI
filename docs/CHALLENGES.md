@@ -4,10 +4,12 @@
 
 - add your own objective types, conditions and reward types;
 - create, change or remove challenges at runtime;
-- read and change players' progress;
+- read the current sets, draw them again, and read and change players' progress;
 - react to and intervene in each step of a challenge's lifecycle.
 
-Server owners write challenges in `content/challenges.yml` and the settings in
+Players see and progress the challenges in the current sets, such as a daily, a weekly and a monthly
+one. Each set is replaced by a fresh one after its period, and everyone gets the same. Server owners
+write challenges in `content/challenges/` and the sets, with every other setting, in
 `gameplay/challenges.yml`. Anything you register is used exactly like their own.
 
 ```java
@@ -35,8 +37,8 @@ public void onEnable() {
 }
 ```
 
-Fire a trigger each time a player does the action. Zentrix then counts it in every challenge and
-rotation slot that uses the type and whose conditions and filters hold. Spectators never count. A
+Fire a trigger each time a player does the action. Zentrix then counts it in every challenge of the
+current sets that uses the type and whose conditions and filters hold. Spectators never count. A
 type made with `ObjectiveType.of` counts only during a match. Use `ObjectiveType.anywhere` for one
 that counts in the lobby too.
 
@@ -52,23 +54,24 @@ public void onBossDeath(BossDeathEvent event) {
 ```
 
 A trigger's `amount` is what one occurrence is worth (default 1). Set it for things you measure,
-such as damage or distance. Owners can now write:
+such as damage or distance. Owners can now write `content/challenges/wither-hunter.yml`:
 
 ```yaml
-wither_hunter:
-  name: "Wither Hunter"
-  category: combat
-  difficulty: hard
-  icon: WITHER_SKELETON_SKULL
-  scope: lifetime
-  objective:
-    type: bosses:boss_kill
-    amount: 5
-    conditions:
-      boss: wither_king
-      solo: true
-  rewards:
-    points: 50
+display-name: "Wither Hunter"
+description:
+  - "Defeat 5 Wither Kings alone this week."
+sets: [weekly]
+difficulty: hard
+icon: WITHER_SKELETON_SKULL
+scope: SET
+objective:
+  type: bosses:boss_kill
+  amount: 5
+  conditions:
+    boss: wither_king
+    solo: true
+rewards:
+  points: 40
 ```
 
 Every trigger in a match also carries the match's own attributes: `game-type`, `class`,
@@ -93,8 +96,8 @@ challenges.registerConditionType(this, new ConditionType() {
 ```
 
 ```yaml
-    conditions:
-      ranks:rank: gold
+  conditions:
+    ranks:rank: gold
 ```
 
 ## 3. A new reward type
@@ -103,7 +106,7 @@ challenges.registerConditionType(this, new ConditionType() {
 challenges.registerRewardType(this, new RewardType() {
     public String key() { return "gems:gems"; }
     public String describe(Object value) { return "&d" + value + " Gems"; }  // shown in menus
-    public boolean scalable() { return true; }       // featured, streak and event bonuses apply
+    public boolean scalable() { return true; }       // streak, booster and event bonuses apply
     public CompletableFuture<Boolean> grant(RewardContext context) {
         int gems = (int) Math.round(context.number(0) * context.multiplier());
         return gemStore.add(context.playerId(), gems);   // the player may be offline
@@ -112,29 +115,30 @@ challenges.registerRewardType(this, new RewardType() {
 ```
 
 ```yaml
-  rewards:
-    points: 20
-    gems:gems: 5
+rewards:
+  points: 20
+  gems:gems: 5
 ```
+
+When a challenge comes back in a later set, its scalable rewards are granted again, as points and
+currency are. A reward that is not scalable, such as a cosmetic, is granted the first time only.
 
 ## 4. Challenges at runtime
 
-Register a challenge under your namespace. It appears in `/challenges`, rotations, leaderboards
-and placeholders like the server's own. Players' progress is stored under its ID and still counts
-if it is registered again later.
+Register a challenge under your namespace and name the sets it can appear in. It joins their pool
+from the next draw on, and appears in `/challenges` while it is in one of them.
 
 ```java
 ChallengeRegistration registration = challenges.register(this,
         ChallengeDefinition.builder("bosses:first_boss")
                 .name("&5First Boss")
                 .description(List.of("Defeat any boss during a match."))
-                .category("combat")
+                .sets(List.of("daily"))
                 .difficulty("medium")
                 .icon("DRAGON_HEAD")
                 .scope(ChallengeScope.MATCH)
                 .objective(ChallengeObjective.of("bosses:boss_kill").build())
                 .rewards(List.of(ChallengeReward.points(20), ChallengeReward.of("gems:gems", 3)))
-                .rotation(ChallengeRotation.builder().weight(RotationType.DAILY, 2).build())
                 .build());
 
 // Change it: progress is kept.
@@ -144,7 +148,18 @@ registration.update(registration.definition().toBuilder().difficulty("hard").bui
 registration.unregister();
 ```
 
-Objectives can be combined in match challenges:
+The scope says how progress is counted while the set lasts:
+
+| Scope | The objective is reached |
+|---|---|
+| `MATCH` | Once, within one match |
+| `SET` | Adding up over every match until the set changes; can have tiers |
+| `MATCHES` | In `times(10)` matches, at most once in each |
+| `MATCH_STREAK` | In `times(3)` matches in a row |
+| `DAYS` | On `times(7)` different days |
+
+Every scope but `SET` counts the objective within one match, so it can be combined and use time
+windows and fail rules:
 
 ```java
 ChallengeObjective secondWind = ChallengeObjective.sequence(
@@ -153,39 +168,42 @@ ChallengeObjective secondWind = ChallengeObjective.sequence(
 
 ChallengeObjective tripleThreat = ChallengeObjective.of("player_kill").amount(3).within(30).build();
 
-ChallengeObjective classAct = ChallengeObjective.of("win").amount(3).distinct("class").build();
-```
-
-A definition can also say who it unlocks for, when it is in play, whether it repeats and how it
-behaves, each matching a key server owners write in `content/challenges.yml`:
-
-```java
-ChallengeDefinition.builder("bosses:boss_rush")
+ChallengeDefinition.builder("bosses:boss_week")
         // ...
-        .requirements(ChallengeRequirements.builder()            // requires:
-                .challenges(List.of("bosses:first_boss")).level(10)
-                .display(ChallengeRequirements.LockedDisplay.HINT).build())
-        .availability(ChallengeAvailability.builder()            // available:
-                .from(LocalDate.of(2026, 10, 25)).until(LocalDate.of(2026, 11, 2)).build())
-        .repeat(ChallengeRepeat.of(Duration.ofDays(1), 5,         // repeat: (untiered only)
-                List.of(ChallengeReward.currency(50))))
+        .scope(ChallengeScope.DAYS).times(5)                      // scope: DAYS, days: 5
+        .objective(ChallengeObjective.of("bosses:boss_kill").amount(2).build())
         .filters(ChallengeFilters.builder()                       // filters:
-                .arenas(List.of("castle")).teamSizes(List.of(1)).maxPlayers(24)
-                .permission("bosses.challenges").build())
+                .arenas(List.of("castle")).teamSizes(List.of(1)).maxPlayers(24).build())
         .options(ChallengeOptions.builder()                       // notifications:, claim-mode:, ...
-                .broadcast(true).autoClaim(true).unit("bosses")
-                .progressNotify(List.of(50)).multiplied(false).build())
+                .autoClaim(true).unit("bosses").progressNotify(List.of(50)).multiplied(false).build())
         .build();
 ```
 
-Locked challenges still count in rotation slots, which are their own instances. Limited-time
-challenges count toward no mastery.
+Dates and permissions belong to sets rather than to challenges, so everyone who gets a set can
+finish it.
 
 Any challenge, the server's own included, can be turned off until the next reload with
 `setEnabled(id, false)`. A registration that does not validate throws `IllegalArgumentException`
-saying why, such as an unknown category or a misspelled condition.
+saying why, such as an unknown difficulty or a misspelled condition.
 
-## 5. Players' progress
+## 5. Sets
+
+```java
+challenges.getSets();                                 // every set, shortest period first
+challenges.getCurrentChallenges("daily");             // the challenge IDs it holds now
+challenges.getCurrentSet("longshot");                 // the set a challenge is in now, if any
+challenges.getTimeUntilChange("weekly");              // empty for a set that never changes
+challenges.getSetProgress(playerId, "daily")          // where a player stands on it
+        .thenAccept(progress -> progress.ifPresent(set -> set.completed()));
+challenges.redraw("daily");                           // draw it again now, on every server
+```
+
+A match keeps the sets it started with. What a player has not claimed when a set changes is granted
+to them on its own.
+
+## 6. Players' progress
+
+Progress lasts as long as the set. Changing it does nothing for a challenge in no current set.
 
 ```java
 challenges.getProgress(playerId, "executioner").thenAccept(progress -> {
@@ -206,30 +224,13 @@ challenges.getLoadedProgress(player, "longshot");     // online players, from me
 challenges.openMenu(player);                          // /challenges, for an NPC or your own menu
 ```
 
-Rotations:
-
-```java
-challenges.getRotation(RotationType.DAILY);           // the draw for today
-challenges.getRotation(playerId, RotationType.DAILY)  // their slots, after rerolls
-        .thenAccept(slots -> slots.forEach(slot -> slot.challengeId()));
-challenges.getTimeUntilReset(RotationType.WEEKLY);
-challenges.rotate(RotationType.DAILY);                // draw again now
-
-challenges.getRotationTypes();                        // daily, weekly, featured and custom ones
-RotationType monthly = RotationType.of("monthly");    // a rotation.custom entry, by ID
-challenges.previewRotation(monthly, LocalDate.now().plusMonths(1)); // what it would draw, nothing fires
-```
-
-`RotationType` is a class, not an enum: compare rotations with `equals`, and switch on `id()`.
-
 Tracking, the challenges a player follows in their action bar during a match (online players):
 
 ```java
-challenges.getTrackedLimit();                         // notifications.tracked-challenges, 0 while off
-challenges.getTracked(player);                        // in action-bar order: rotation(), challengeId(), auto()
-challenges.track(player, null, "longshot");           // the challenge in Browse
-challenges.track(player, RotationType.DAILY, "longshot"); // their daily slot, with its own progress
-challenges.untrack(player, null, "longshot");
+challenges.getTrackedLimit();                         // notifications.max-tracked-challenges, 0 while off
+challenges.getTracked(player);                        // in action-bar order: challengeId(), auto()
+challenges.track(player, "longshot");
+challenges.untrack(player, "longshot");
 ```
 
 `track` returns false while the player tracks as many as they may by their own choice; an
@@ -237,19 +238,19 @@ auto-tracked challenge gives way to it. To show your own action-bar line without
 line writing over it, call `ZentrixAPI.get().getBroadcastService().reserveActionBar(player, 40)` as
 you send it.
 
-## 6. Lifecycle events
+## 7. Lifecycle events
 
 All of them fire on the main thread, and only while a listener is registered.
 
 | Event | When | You can |
 |---|---|---|
-| `ChallengeStartEvent` | The first progress on a challenge or slot (in this match, for a match challenge) | Observe |
+| `ChallengeStartEvent` | The first progress on a challenge, in this match unless its scope is `SET` | Observe |
 | `ChallengeProgressEvent` | Before progress is added | Cancel it, or change the amount |
-| `ChallengeFailEvent` | A fail rule ended a match challenge for the match | Observe |
-| `ChallengeCompleteEvent` | A tier or slot was completed and stored | Observe |
-| `ChallengeClaimEvent` | Before rewards are granted: challenge, slot, milestone, mastery, completionist, streak milestone | Cancel it, change the rewards or the multiplier |
+| `ChallengeFailEvent` | A fail rule ended a challenge for the match | Observe |
+| `ChallengeCompleteEvent` | A challenge, or a tier of one, was completed and stored | Observe |
+| `ChallengeClaimEvent` | Before rewards are granted: challenge, finished set, milestone, streak milestone | Cancel it, change the rewards or the multiplier |
 | `ChallengeResetEvent` | Before an admin or addon reset | Cancel it |
-| `ChallengeRotationEvent` | A rotation draws its set for a period | Change the selection |
+| `ChallengeSetDrawEvent` | A set's challenges are drawn, before the draw is saved | Change the selection |
 | `ChallengeLevelUpEvent` | Points raised the Challenge Level | Observe |
 | `ChallengeTrackEvent` | A player started or stopped tracking a challenge: their click, auto-track or an addon | Observe |
 
@@ -271,12 +272,15 @@ public void onClaim(ChallengeClaimEvent event) {
 
 // Always keep one challenge in the daily set.
 @EventHandler
-public void onRotation(ChallengeRotationEvent event) {
-    if (event.getType().equals(RotationType.DAILY) && !event.getSelection().contains("bosses:first_boss")) {
+public void onDraw(ChallengeSetDrawEvent event) {
+    if (event.getSet().id().equals("daily") && !event.getSelection().contains("bosses:first_boss")) {
         event.getSelection().set(0, "bosses:first_boss");
     }
 }
 ```
+
+Servers sharing a database share each draw, so `ChallengeSetDrawEvent` fires on the server that
+makes it and its selection holds for all of them.
 
 A cancelled claim is not recorded, so the player can claim it again later. A claim is recorded in
 storage before its rewards are granted, so the same rewards are never granted twice.

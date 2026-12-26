@@ -4,11 +4,13 @@ import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Where one player stands on one catalog challenge.
+ * Where one player stands on one challenge of the current sets.
  *
- * <p>For a lifetime challenge {@link #value()} is the stored total. For a match challenge it is
- * the progress in the match the player is in now, or {@code 0} outside one; its completion is
- * what is stored.
+ * <p>What {@link #value()} counts depends on the {@linkplain ChallengeScope scope}: for a
+ * {@link ChallengeScope#SET} challenge the total since the set began; for a
+ * {@link ChallengeScope#MATCH} one the progress in the match the player is in now, or {@code 0}
+ * outside one; for the others how many matches or days the objective was reached in, with the
+ * progress of the match the player is in now apart in {@link #matchValue()}.
  *
  * @param challengeId    the challenge
  * @param value          the progress towards the next tier
@@ -18,10 +20,15 @@ import org.jetbrains.annotations.NotNull;
  * @param tierCount      tiers the challenge has, {@code 1} when untiered
  * @param failed         whether a fail rule ended the challenge for the current match
  * @param completedAt    when the last tier was completed, in epoch milliseconds; {@code 0} when never
+ * @param matchValue     the progress towards the objective in the current match; {@code 0} outside one
+ *                       and for a {@link ChallengeScope#SET} challenge
+ * @param matchTarget    what the objective needs within one match; {@code 0} for a
+ *                       {@link ChallengeScope#SET} challenge
  * @since 1.17.0
  */
 public record ChallengeProgress(@NotNull String challengeId, double value, double target, int tiersCompleted,
-                                int tiersClaimed, int tierCount, boolean failed, long completedAt) {
+                                int tiersClaimed, int tierCount, boolean failed, long completedAt, double matchValue,
+                                double matchTarget) {
 
     public ChallengeProgress {
         Objects.requireNonNull(challengeId, "challengeId");
@@ -37,9 +44,9 @@ public record ChallengeProgress(@NotNull String challengeId, double value, doubl
         return tiersClaimed < tiersCompleted;
     }
 
-    /** Whether any progress was made, or any tier completed. */
+    /** Whether any progress was made, in the current match included, or any tier completed. */
     public boolean isStarted() {
-        return value > 0 || tiersCompleted > 0;
+        return value > 0 || matchValue > 0 || tiersCompleted > 0;
     }
 
     /** The progress towards the next tier as a fraction from 0 to 1; 1 once completed. */

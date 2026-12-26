@@ -104,7 +104,7 @@ import org.jetbrains.annotations.NotNull;
  *   <li>{@link dev.itsharshxd.zentrix.api.scoreboard.ScoreboardService} - Sidebar contributions (since 1.8.0)</li>
  *   <li>{@link dev.itsharshxd.zentrix.api.settings.SettingsService} - Editable settings, validated and applied (since 1.8.0)</li>
  *   <li>{@link dev.itsharshxd.zentrix.api.perk.PerkService} - Perk tiers and temporary boosts from perks.yml (since 1.9.0)</li>
- *   <li>{@link dev.itsharshxd.zentrix.api.challenge.ChallengeService} - Challenges, progress, rotations and custom objective, condition and reward types (since 1.17.0)</li>
+ *   <li>{@link dev.itsharshxd.zentrix.api.challenge.ChallengeService} - Challenges, their sets, progress and custom objective, condition and reward types (since 1.17.0)</li>
  * </ul>
  *
  * @author ItsHarshXD
@@ -683,8 +683,8 @@ public interface ZentrixAPI {
     }
 
     /**
-     * Challenges: the catalog, players' progress, rotations, and the objective, condition and
-     * reward types challenges are built from.
+     * Challenges: the catalog, the current sets, players' progress, and the objective, condition
+     * and reward types challenges are built from.
      *
      * @since 1.17.0
      */

@@ -14,10 +14,8 @@ import org.jetbrains.annotations.Nullable;
  * @param playerId   who receives it
  * @param value      the value configured for it
  * @param multiplier what a {@linkplain RewardType#scalable() scalable} reward is multiplied by; 1 otherwise
- * @param source     what it is for: {@code challenge:<id>}, {@code daily:<id>}, {@code weekly:<id>},
- *                   {@code featured:<id>}, {@code <custom rotation>:<id>}, {@code track:<level>},
- *                   {@code premium-track:<level>}, {@code mastery:<category>}, {@code streak:<days>}
- *                   or {@code completionist}
+ * @param source     what it is for: {@code challenge:<id>}, {@code set:<id>}, {@code track:<level>},
+ *                   {@code premium-track:<level>} or {@code streak:<days>}
  * @since 1.17.0
  */
 public record RewardContext(@NotNull UUID playerId, @NotNull Object value, double multiplier,
@@ -53,17 +51,9 @@ public record RewardContext(@NotNull UUID playerId, @NotNull Object value, doubl
         }
     }
 
-    /** The challenge ID the reward is for, or null for a milestone, mastery or completionist reward. */
+    /** The challenge ID the reward is for, or null for a finished set, a milestone or a streak. */
     @Nullable
     public String challengeId() {
-        int separator = source.indexOf(':');
-        if (separator < 0) {
-            return null;
-        }
-        String kind = source.substring(0, separator);
-        return switch (kind) {
-            case "track", "premium-track", "mastery", "streak" -> null;
-            default -> source.substring(separator + 1);
-        };
+        return source.startsWith("challenge:") ? source.substring("challenge:".length()) : null;
     }
 }

@@ -9,13 +9,12 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Where and for whom a challenge counts. An empty set allows everything; a value left unset takes
- * the server's default from the {@code anti-abuse} section of {@code gameplay/challenges.yml}.
+ * The matches a challenge counts in. An empty set allows everything; a value left unset takes the
+ * server's default from the {@code anti-abuse} section of {@code gameplay/challenges.yml}.
  *
  * <p>Game types are a block list, as they are for scenarios and recipes: a challenge counts in
- * every game type but the blocked ones. The game types, scenarios, classes, arenas, player counts
- * and team sizes describe the match, so they apply to challenges counted in matches. The
- * permission applies everywhere.
+ * every game type but the blocked ones. Who may play a challenge is up to its {@link ChallengeSet},
+ * so everyone who gets a set can finish it.
  *
  * @since 1.17.0
  */
@@ -29,7 +28,6 @@ public final class ChallengeFilters {
     private final Set<String> classes;
     private final Set<String> arenas;
     private final Set<Integer> teamSizes;
-    private final String permission;
     private final int minPlayers;
     private final int maxPlayers;
     private final Boolean customGames;
@@ -40,7 +38,6 @@ public final class ChallengeFilters {
         this.classes = Set.copyOf(builder.classes);
         this.arenas = Set.copyOf(builder.arenas);
         this.teamSizes = Set.copyOf(builder.teamSizes);
-        this.permission = builder.permission;
         this.minPlayers = builder.minPlayers;
         this.maxPlayers = builder.maxPlayers;
         this.customGames = builder.customGames;
@@ -91,12 +88,6 @@ public final class ChallengeFilters {
         return teamSizes;
     }
 
-    /** A permission the player needs for the challenge to count and show, or null for none. */
-    @Nullable
-    public String getPermission() {
-        return permission;
-    }
-
     /** The fewest players a match must start with, or {@code -1} for the server's default. */
     public int getMinPlayers() {
         return minPlayers;
@@ -121,7 +112,6 @@ public final class ChallengeFilters {
         builder.classes.addAll(classes);
         builder.arenas.addAll(arenas);
         builder.teamSizes.addAll(teamSizes);
-        builder.permission = permission;
         builder.minPlayers = minPlayers;
         builder.maxPlayers = maxPlayers;
         builder.customGames = customGames;
@@ -135,13 +125,12 @@ public final class ChallengeFilters {
         return minPlayers == that.minPlayers && maxPlayers == that.maxPlayers
                 && blockedGameTypes.equals(that.blockedGameTypes)
                 && scenarios.equals(that.scenarios) && classes.equals(that.classes) && arenas.equals(that.arenas)
-                && teamSizes.equals(that.teamSizes) && Objects.equals(permission, that.permission) && Objects.equals(customGames, that.customGames);
+                && teamSizes.equals(that.teamSizes) && Objects.equals(customGames, that.customGames);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(blockedGameTypes, scenarios, classes, arenas, teamSizes, permission, minPlayers, maxPlayers,
-                customGames);
+        return Objects.hash(blockedGameTypes, scenarios, classes, arenas, teamSizes, minPlayers, maxPlayers, customGames);
     }
 
     /** Builds filters. */
@@ -151,7 +140,6 @@ public final class ChallengeFilters {
         private final Set<String> classes = new LinkedHashSet<>();
         private final Set<String> arenas = new LinkedHashSet<>();
         private final Set<Integer> teamSizes = new LinkedHashSet<>();
-        private String permission;
         private int minPlayers = -1;
         private int maxPlayers = -1;
         private Boolean customGames;
@@ -194,13 +182,6 @@ public final class ChallengeFilters {
                 }
                 teamSizes.add(size);
             }
-            return this;
-        }
-
-        /** A permission the player needs; null or blank for none. */
-        @NotNull
-        public Builder permission(@Nullable String permission) {
-            this.permission = permission == null || permission.isBlank() ? null : permission.trim();
             return this;
         }
 

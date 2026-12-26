@@ -1,16 +1,14 @@
 package dev.itsharshxd.zentrix.api.events.challenge;
 
 import dev.itsharshxd.zentrix.api.challenge.ChallengeDefinition;
-import dev.itsharshxd.zentrix.api.challenge.RotationType;
 import java.util.UUID;
 import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
- * Called after a player completed a challenge's tier, or a rotation slot, and the completion was
- * stored. Observe only: to change what it grants, listen to {@link ChallengeClaimEvent}, which
- * follows at once when rewards are claimed automatically, or when the player claims them.
+ * Called after a player completed a challenge, or a tier of one, and the completion was stored.
+ * Observe only: to change what it grants, listen to {@link ChallengeClaimEvent}, which follows at
+ * once when rewards are claimed automatically, or when the player claims them.
  *
  * @since 1.17.0
  */
@@ -23,13 +21,13 @@ public final class ChallengeCompleteEvent extends ChallengeEvent {
     private final boolean autoClaim;
 
     /**
-     * @param tier      the tier completed, from 1; 1 for an untiered challenge or a slot
+     * @param tier      the tier completed, from 1; 1 for an untiered challenge
      * @param finalTier whether it was the challenge's last tier
      * @param autoClaim whether its rewards are granted at once rather than waiting to be claimed
      */
-    public ChallengeCompleteEvent(@NotNull UUID playerId, @NotNull ChallengeDefinition challenge,
-                                  @Nullable RotationType rotation, int tier, boolean finalTier, boolean autoClaim) {
-        super(playerId, challenge, rotation);
+    public ChallengeCompleteEvent(@NotNull UUID playerId, @NotNull ChallengeDefinition challenge, int tier,
+                                  boolean finalTier, boolean autoClaim) {
+        super(playerId, challenge);
         this.tier = tier;
         this.finalTier = finalTier;
         this.autoClaim = autoClaim;

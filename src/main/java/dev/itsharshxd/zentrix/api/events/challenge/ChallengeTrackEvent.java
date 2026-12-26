@@ -1,19 +1,17 @@
 package dev.itsharshxd.zentrix.api.events.challenge;
 
 import dev.itsharshxd.zentrix.api.challenge.ChallengeDefinition;
-import dev.itsharshxd.zentrix.api.challenge.RotationType;
 import java.util.Objects;
 import java.util.UUID;
 import org.bukkit.event.HandlerList;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Called after a player starts or stops tracking a challenge in their action bar: by their own
  * click, by auto-track, or through {@code ChallengeService#track} and {@code #untrack}. Observe only.
  *
- * <p>A challenge completed for good, or gone from where it was tracked - a slot whose set moved
- * on, a deleted challenge - stops being tracked without this event.
+ * <p>A challenge that is completed, or no longer in a current set, stops being tracked without
+ * this event.
  *
  * @since 1.17.0
  */
@@ -25,7 +23,7 @@ public final class ChallengeTrackEvent extends ChallengeEvent {
     public enum Cause {
         /** The player, in {@code /challenges}. */
         PLAYER,
-        /** Auto-track, filling empty slots as a match starts or letting go of what will not move in it. */
+        /** Auto-track, filling empty places as a match starts or letting go of what will not move in it. */
         AUTO,
         /** An addon, through {@code ChallengeService#track} or {@code #untrack}. */
         API
@@ -39,10 +37,9 @@ public final class ChallengeTrackEvent extends ChallengeEvent {
      * @param tracking true when the player started tracking it, false when they stopped
      * @param auto     whether the tracking was auto-track's rather than the player's own
      */
-    public ChallengeTrackEvent(@NotNull UUID playerId, @NotNull ChallengeDefinition challenge,
-                               @Nullable RotationType rotation, boolean tracking, boolean auto,
-                               @NotNull Cause cause) {
-        super(playerId, challenge, rotation);
+    public ChallengeTrackEvent(@NotNull UUID playerId, @NotNull ChallengeDefinition challenge, boolean tracking,
+                               boolean auto, @NotNull Cause cause) {
+        super(playerId, challenge);
         this.tracking = tracking;
         this.auto = auto;
         this.cause = Objects.requireNonNull(cause, "cause");

@@ -5,8 +5,8 @@ import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * One reward a challenge, tier, milestone or rotation slot grants: a {@linkplain RewardType reward
- * type} and the value configured for it.
+ * One reward a challenge, tier, set or milestone grants: a {@linkplain RewardType reward type} and
+ * the value configured for it.
  *
  * <p>Built-in types and the values they take, as written in YAML:
  * <ul>

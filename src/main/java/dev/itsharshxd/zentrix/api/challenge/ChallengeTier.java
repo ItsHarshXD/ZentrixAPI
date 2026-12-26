@@ -4,9 +4,9 @@ import java.util.List;
 import org.jetbrains.annotations.NotNull;
 
 /**
- * One tier of a lifetime challenge: the total the objective must reach, and what reaching it
- * grants. Tiers are ordered by amount, lowest first, and complete one after another as the same
- * progress grows.
+ * One tier of a {@link ChallengeScope#SET} challenge: the total the objective must reach before
+ * the set changes, and what reaching it grants. Tiers are ordered by amount, lowest first, and
+ * complete one after another as the same progress grows.
  *
  * @param amount  the progress this tier completes at; higher than the tier before it
  * @param rewards what completing the tier grants

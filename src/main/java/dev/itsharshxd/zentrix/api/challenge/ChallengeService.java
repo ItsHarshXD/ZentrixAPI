@@ -11,14 +11,16 @@ import java.util.concurrent.CompletableFuture;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Challenges: goals players complete in matches for Challenge Points, levels and rewards.
  *
- * <p>The catalog comes from {@code content/challenges.yml}; addons add to it, and to the objective,
- * condition and reward types challenges are built from. Players' progress is stored with the rest
- * of their data, so a database shared by several servers shares it too.
+ * <p>Players see and progress the challenges in the current {@linkplain ChallengeSet sets}, such
+ * as a daily and a weekly one; each set is replaced by a fresh one after its period, for everyone
+ * alike. The catalog the sets are drawn from comes from {@code content/challenges/}; addons add to
+ * it, and to the objective, condition and reward types challenges are built from. Players'
+ * progress and the current sets are stored with the rest of the data, so servers sharing a
+ * database share them too.
  *
  * <h2>Threading</h2>
  * <p>Call every method on the main thread. Futures complete on the main thread. Methods taking a
@@ -33,8 +35,8 @@ import org.jetbrains.annotations.Nullable;
  * challenges.registerObjectiveType(this, ObjectiveType.of("myaddon:zombie_kill", "Zombie Kills", "weapon"));
  * ChallengeRegistration hunter = challenges.register(this, ChallengeDefinition.builder("myaddon:zombie_hunter")
  *         .name("&aZombie Hunter")
- *         .category("combat").difficulty("medium").icon("ZOMBIE_HEAD")
- *         .scope(ChallengeScope.LIFETIME)
+ *         .sets(List.of("weekly")).difficulty("medium").icon("ZOMBIE_HEAD")
+ *         .scope(ChallengeScope.SET)
  *         .objective(ChallengeObjective.of("myaddon:zombie_kill").amount(50).build())
  *         .rewards(List.of(ChallengeReward.points(25)))
  *         .build());
@@ -52,7 +54,7 @@ import org.jetbrains.annotations.Nullable;
  * {@link dev.itsharshxd.zentrix.api.events.challenge.ChallengeFailEvent},
  * {@link dev.itsharshxd.zentrix.api.events.challenge.ChallengeClaimEvent} (cancellable, rewards
  * mutable), {@link dev.itsharshxd.zentrix.api.events.challenge.ChallengeResetEvent} (cancellable),
- * {@link dev.itsharshxd.zentrix.api.events.challenge.ChallengeRotationEvent} (selection mutable),
+ * {@link dev.itsharshxd.zentrix.api.events.challenge.ChallengeSetDrawEvent} (selection mutable),
  * {@link dev.itsharshxd.zentrix.api.events.challenge.ChallengeLevelUpEvent} and
  * {@link dev.itsharshxd.zentrix.api.events.challenge.ChallengeTrackEvent}.
  *
@@ -70,24 +72,24 @@ public interface ChallengeService {
     // The catalog
     // ------------------------------------------------------------------
 
-    /** Every challenge, the server's own first in file order, then addons' in registration order. */
+    /**
+     * Every challenge, in a current set or not: the server's own first in file order, then
+     * addons' in registration order.
+     */
     @NotNull
     List<ChallengeDefinition> getChallenges();
 
     @NotNull
     Optional<ChallengeDefinition> getChallenge(@NotNull String id);
 
-    /** The categories, in their configured order. */
-    @NotNull
-    List<ChallengeCategory> getCategories();
-
     /** The difficulties, easiest first. */
     @NotNull
     List<ChallengeDifficulty> getDifficulties();
 
     /**
-     * Adds a challenge to the catalog. Its category and difficulty must exist, its objective and
-     * fail rules must use registered types, and its rewards registered reward types.
+     * Adds a challenge to the catalog, to be drawn into the sets it names from their next draw on.
+     * Its difficulty must exist, its objective and fail rules must use registered types, and its
+     * rewards registered reward types.
      *
      * @param definition a challenge whose ID is in the owner's namespace, such as
      *                   {@code myaddon:zombie_hunter}
@@ -99,7 +101,8 @@ public interface ChallengeService {
 
     /**
      * Turns any challenge on or off until the next reload, keeping everyone's progress. To change a
-     * server challenge for good, edit {@code content/challenges.yml} or use {@code /zx challenges}.
+     * server challenge for good, edit its file in {@code content/challenges/} or use
+     * {@code /zx challenges}.
      *
      * @return false when there is no such challenge
      */
@@ -147,23 +150,67 @@ public interface ChallengeService {
 
     /**
      * Counts one occurrence of an objective type for its player, as Zentrix counts its own: in
-     * every challenge and rotation slot that uses the type and whose conditions and filters hold.
-     * Spectators never progress, and a type counted only in matches counts only while the player
-     * plays one.
+     * every challenge of the current sets that uses the type and whose conditions and filters
+     * hold. Spectators never progress, and a type counted only in matches counts only while the
+     * player plays one.
      *
-     * @return how many challenges and slots progressed
+     * @return how many challenges progressed
      */
     int trigger(@NotNull ObjectiveTrigger trigger);
+
+    // ------------------------------------------------------------------
+    // Sets
+    // ------------------------------------------------------------------
+
+    /** Every set, shortest period first, one outside its dates included. */
+    @NotNull
+    List<ChallengeSet> getSets();
+
+    @NotNull
+    Optional<ChallengeSet> getSet(@NotNull String setId);
+
+    /**
+     * The challenges a set holds now, by ID, in its order. Empty for a set that does not exist or
+     * is outside its dates, and until the sets are read as the server starts.
+     *
+     * <p>A match keeps the sets it started with, so a player in one may still progress the
+     * challenges of the set before; {@link #getSetProgress} reads what they progress.
+     */
+    @NotNull
+    List<String> getCurrentChallenges(@NotNull String setId);
+
+    /** The set a challenge is in now, or empty when it is in none. */
+    @NotNull
+    Optional<ChallengeSet> getCurrentSet(@NotNull String challengeId);
+
+    /** How long until a set changes; empty when it is not in play or never does. */
+    @NotNull
+    Optional<Duration> getTimeUntilChange(@NotNull String setId);
+
+    /**
+     * Draws a set again now, for every server sharing the database, as
+     * {@code /zx challenges redraw} does. Everyone starts over on its challenges, and what they
+     * have not claimed is paid out to them.
+     *
+     * @return completes with whether it was drawn: false for a set that does not exist or is
+     * outside its dates
+     */
+    @NotNull
+    CompletableFuture<Boolean> redraw(@NotNull String setId);
+
+    /** Where a player stands on a set; empty when it is not in play or not theirs to play. */
+    @NotNull
+    CompletableFuture<Optional<ChallengeSetProgress>> getSetProgress(@NotNull UUID playerId, @NotNull String setId);
 
     // ------------------------------------------------------------------
     // Progress
     // ------------------------------------------------------------------
 
-    /** Where a player stands on one challenge, as stored. */
+    /** Where a player stands on one challenge, as stored; nothing for one in no current set. */
     @NotNull
     CompletableFuture<ChallengeProgress> getProgress(@NotNull UUID playerId, @NotNull String challengeId);
 
-    /** Where a player stands on every challenge, by ID. */
+    /** Where a player stands on every challenge of the current sets, by ID. */
     @NotNull
     CompletableFuture<Map<String, ChallengeProgress>> getAllProgress(@NotNull UUID playerId);
 
@@ -172,23 +219,26 @@ public interface ChallengeService {
     Optional<ChallengeProgress> getLoadedProgress(@NotNull Player player, @NotNull String challengeId);
 
     /**
-     * Adds progress to a lifetime challenge, completing tiers it reaches, or, for a match
-     * challenge, to the player's progress in their current match. Fires
-     * {@link dev.itsharshxd.zentrix.api.events.challenge.ChallengeProgressEvent}.
+     * Adds progress to a challenge of the current sets: to its total for a
+     * {@link ChallengeScope#SET} one, completing tiers it reaches; to the matches or days counted
+     * for a {@linkplain ChallengeScope#isRepeated() repeated} one; to the player's current match
+     * for a {@link ChallengeScope#MATCH} one. Fires
+     * {@link dev.itsharshxd.zentrix.api.events.challenge.ChallengeProgressEvent}. Changes nothing
+     * for a challenge in no current set.
      */
     @NotNull
     CompletableFuture<ChallengeProgress> addProgress(@NotNull UUID playerId, @NotNull String challengeId,
                                                      double amount);
 
     /**
-     * Sets a lifetime challenge's stored progress outright. Completing a tier this way grants it;
+     * Sets what {@link #addProgress} adds to outright. Completing a tier this way grants it;
      * lowering it below a completed tier does not take the tier away.
      */
     @NotNull
     CompletableFuture<ChallengeProgress> setProgress(@NotNull UUID playerId, @NotNull String challengeId,
                                                      double value);
 
-    /** Completes every remaining tier of a challenge for a player, as if they had done it. */
+    /** Completes every remaining tier of a challenge of the current sets, as if the player had done it. */
     @NotNull
     CompletableFuture<ChallengeProgress> complete(@NotNull UUID playerId, @NotNull String challengeId);
 
@@ -201,17 +251,14 @@ public interface ChallengeService {
     @NotNull
     CompletableFuture<Boolean> reset(@NotNull UUID playerId, @NotNull String challengeId);
 
-    /**
-     * Clears everything a player has in the challenge system: progress, points, levels, claims,
-     * streaks and rotation slots.
-     */
+    /** Clears everything a player has in the challenge system: progress, points, levels, claims and streaks. */
     @NotNull
     CompletableFuture<Boolean> resetAll(@NotNull UUID playerId);
 
     /**
      * Grants the rewards of a challenge's completed tiers that wait to be claimed, as the menu's
      * claim does. A player in a game gets {@link ClaimResult#IN_GAME}: rewards are claimed in the
-     * lobby only.
+     * lobby only. Rewards left unclaimed as a set changes are granted on their own.
      */
     @NotNull
     CompletableFuture<ClaimResult> claim(@NotNull Player player, @NotNull String challengeId);
@@ -229,58 +276,19 @@ public interface ChallengeService {
     CompletableFuture<Integer> addPoints(@NotNull UUID playerId, int points);
 
     // ------------------------------------------------------------------
-    // Rotation
-    // ------------------------------------------------------------------
-
-    /**
-     * Every rotation in force: the built-in ones that are enabled, then the custom ones under
-     * {@code rotation.custom}, in their configured order.
-     */
-    @NotNull
-    List<RotationType> getRotationTypes();
-
-    /** The challenges drawn for the current period, before any player's rerolls. */
-    @NotNull
-    List<String> getRotation(@NotNull RotationType type);
-
-    /**
-     * The challenges a rotation would draw for the period a day falls in, without drawing it:
-     * no event fires and nothing changes. Forced redraws of the current period are not included.
-     *
-     * @return empty when the rotation is off, or not active on that day
-     */
-    @NotNull
-    List<String> previewRotation(@NotNull RotationType type, @NotNull java.time.LocalDate day);
-
-    /** A player's current slots in a rotation, their rerolls applied. */
-    @NotNull
-    CompletableFuture<List<RotationSlot>> getRotation(@NotNull UUID playerId, @NotNull RotationType type);
-
-    /** How long until a rotation draws its next set. */
-    @NotNull
-    Duration getTimeUntilReset(@NotNull RotationType type);
-
-    /**
-     * Draws a new set for a rotation now, on this server, as {@code /zx challenges rotate} does.
-     * Players' progress in the old slots is dropped.
-     */
-    void rotate(@NotNull RotationType type);
-
-    // ------------------------------------------------------------------
     // Tracking
     // ------------------------------------------------------------------
 
     /**
      * How many challenges a player may track in their action bar during a match:
-     * {@code notifications.tracked-challenges} in {@code gameplay/challenges.yml}, 0 while tracking
-     * is off.
+     * {@code notifications.max-tracked-challenges} in {@code gameplay/challenges.yml}, 0 while
+     * tracking is off.
      */
     int getTrackedLimit();
 
     /**
      * The challenges an online player tracks, in the order their action bar shows them, at most
-     * {@link #getTrackedLimit()}. Ones completed for good, or gone from where they were tracked,
-     * are left out; a repeatable one completed for now stays.
+     * {@link #getTrackedLimit()}. Ones completed, or no longer in a current set, are left out.
      *
      * @return empty while tracking is off or the player's data is not loaded
      */
@@ -288,27 +296,24 @@ public interface ChallengeService {
     List<TrackedChallenge> getTracked(@NotNull Player player);
 
     /**
-     * Starts tracking a challenge for an online player, after those already tracked: in Browse,
-     * or in one of their current rotation slots. While they track as many as they may, it takes
-     * the place of their last auto-tracked one. Fires
-     * {@link dev.itsharshxd.zentrix.api.events.challenge.ChallengeTrackEvent}.
+     * Starts tracking a challenge of the current sets for an online player, after those already
+     * tracked. While they track as many as they may, it takes the place of their last auto-tracked
+     * one. Fires {@link dev.itsharshxd.zentrix.api.events.challenge.ChallengeTrackEvent}.
      *
-     * @param rotation the rotation whose slot to track, or null for the challenge in Browse
      * @return false, changing nothing, while tracking is off or the player's data is not loaded,
-     * when the challenge cannot be tracked (completed, turned off, locked, a secret, outside its
-     * dates, or not in the player's slots), when it is tracked already, or when the player tracks
-     * as many as they may by their own choice
+     * when the challenge cannot be tracked (completed, turned off, a secret, or in no set of
+     * theirs), when it is tracked already, or when the player tracks as many as they may by their
+     * own choice
      */
-    boolean track(@NotNull Player player, @Nullable RotationType rotation, @NotNull String challengeId);
+    boolean track(@NotNull Player player, @NotNull String challengeId);
 
     /**
      * Stops tracking a challenge for an online player. Fires
      * {@link dev.itsharshxd.zentrix.api.events.challenge.ChallengeTrackEvent}.
      *
-     * @param rotation the rotation whose slot is tracked, or null for the challenge in Browse
      * @return false when the player was not tracking it
      */
-    boolean untrack(@NotNull Player player, @Nullable RotationType rotation, @NotNull String challengeId);
+    boolean untrack(@NotNull Player player, @NotNull String challengeId);
 
     // ------------------------------------------------------------------
     // Menus

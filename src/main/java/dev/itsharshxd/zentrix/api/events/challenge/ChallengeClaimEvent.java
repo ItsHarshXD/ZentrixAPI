@@ -16,9 +16,10 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Called before rewards are granted: for a challenge's tier, a rotation slot, a Rewards Track
- * milestone, a category's mastery or the completionist reward. It fires once the claim is known to
- * be owed, before it is recorded; recording it is what keeps anything from being granted twice.
+ * Called before rewards are granted: for a challenge's tier, a finished set, a Rewards Track
+ * milestone or a streak. It fires once the claim is known to be owed, before it is recorded;
+ * recording it is what keeps anything from being granted twice. Rewards left unclaimed as a set
+ * changes are granted on their own, with this event as any other claim.
  *
  * <p>Change {@link #getRewards()} to grant something else, or the multiplier to scale points,
  * currency and other scalable rewards. Cancelling grants nothing and leaves the claim
@@ -32,16 +33,12 @@ public final class ChallengeClaimEvent extends ZentrixEvent implements Cancellab
 
     /** What the rewards are for. */
     public enum Kind {
-        /** A catalog challenge's tier. */
+        /** A challenge's tiers. */
         CHALLENGE,
-        /** A daily, weekly or featured slot. */
-        ROTATION,
+        /** Finishing every challenge of a set. */
+        SET,
         /** A Rewards Track milestone. */
         MILESTONE,
-        /** Completing every challenge of a category. */
-        MASTERY,
-        /** Completing every challenge. */
-        COMPLETIONIST,
         /** Reaching a daily streak milestone. */
         STREAK
     }
@@ -55,7 +52,7 @@ public final class ChallengeClaimEvent extends ZentrixEvent implements Cancellab
     private boolean cancelled;
 
     /**
-     * @param challenge the challenge, for {@link Kind#CHALLENGE} and {@link Kind#ROTATION}
+     * @param challenge the challenge, for {@link Kind#CHALLENGE}
      * @param source    what it is for, as {@link dev.itsharshxd.zentrix.api.challenge.RewardContext#source()} names it
      */
     public ChallengeClaimEvent(@NotNull UUID playerId, @NotNull Kind kind, @Nullable ChallengeDefinition challenge,
@@ -84,7 +81,7 @@ public final class ChallengeClaimEvent extends ZentrixEvent implements Cancellab
         return kind;
     }
 
-    /** The challenge, for a challenge or rotation claim. */
+    /** The challenge, for a challenge's claim. */
     @NotNull
     public Optional<ChallengeDefinition> getChallenge() {
         return Optional.ofNullable(challenge);
